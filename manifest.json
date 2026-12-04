@@ -1,14 +1,1 @@
-{
-  "author": "ions-bit",
-  "auto_update": true,
-  "css": "style.css",
-  "description": "Muse-style UI theme extension for TauriTavern / TT Tavern (SillyTavern-compatible): warm paper UI, Muse-like sidebar, rounded bubbles, soft shadows, smooth Muse-like animations. Light / dark / auto, animation toggle, adjustable bubble radius, send-button color (terracotta / black). v1.3.0: top-bar offset in desktop sidebar mode, user-message avatar on the right, collapsed-state drawer positioning fix, send-button color setting.",
-  "display_name": "Muse Theme for TT Tavern",
-  "homePage": "https://github.com/ions-bit/tt-tavern-muse-theme",
-  "icon": "fa-solid fa-palette",
-  "js": "index.js",
-  "loading_order": 1,
-  "optional": [],
-  "requires": [],
-  "version": "1.3.0"
-}
+{"author":"ions-bit","auto_update":true,"css":"style.css","description":"Meta Muse app visual style for TauriTavern / TT Tavern: light grouped background, white 24px cards, persistent sidebar, light-blue user bubbles / light-gray assistant bubbles, floating pill tab bar. Light mode only.","display_name":"Muse Theme for TT Tavern","homePage":"https://github.com/ions-bit/tt-tavern-muse-theme","js":"index.js","loading_order":1,"optional":[],"requires":[],"version":"2.0.0"}
