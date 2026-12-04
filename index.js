@@ -1,7 +1,22 @@
 /**
  * Muse Theme for TT Tavern — SillyTavern / TauriTavern UI extension
- * v1.2.0 — author: ions-bit — Muse sidebar (brand + search + new chat +
- * grouped nav, panels open as a second column), no TT function removed;
+ * v1.3.0 — T1 top-bar offset in desktop sidebar mode; T2 user-message
+ * avatar-right via explicit display:flex; T3 collapsed-state panel
+ * left compensation (open a drawer while the rail is collapsed);
+ * T4 rail-mini hidden in drawer-bar mode (would stack on the hamburger);
+ * T6 send-button color setting (terracotta/black) + /muse-theme send.
+ * v1.2.1 — audit patch (code-review / frontend-design / mobile-native):
+ * C1 second-column panel clipped by will-change fixed; C2 message
+ * re-animation on virtualized scroll fixed (seen-set + animationend);
+ * C3 coarse-pointer inputs 16px (no iOS zoom); C4 all :hover gated
+ * behind (hover:hover) and (pointer:fine); C5 SmartTheme values synced
+ * to CSS tokens; C6 UA sniffing removed; C7 drawer toggle no longer
+ * closes an already-open drawer; C8 floating sidebar in drawer-bar
+ * mode at all widths; C9 44px touch targets; C10 user-select:none on
+ * controls only; C11 overscroll-behavior:none on html/body; C12 cloned
+ * icons strip ids; C13 drawer-label observer subtree:true; C14 fmt.
+ * v1.2.0 — Muse sidebar (brand + search + new chat + grouped nav,
+ * panels open as a second column), no TT function removed;
  * settings via window.__TAURITAVERN__.api.extension.store
  * (namespace 'muse-theme') with localStorage fallback; animations only
  * on newly-added messages (.muse-animated) so chat virtualization
@@ -31,6 +46,7 @@ const DEFAULT_SETTINGS = {
     animations: true,     // true | false
     bubbleRadius: 18,     // px, 8–28
     sidebarCollapsed: false, // 桌面侧栏是否收起（只影响侧栏，不动功能）
+    sendButton: 'terracotta', // T6 (v1.3.0): 'terracotta' | 'black'
 };
 
 let settings = { ...DEFAULT_SETTINGS };
@@ -38,6 +54,12 @@ let stContext = null;      // getContext() result, if available
 let stExtensionSettings = null; // extension_settings object, if available
 
 /* ---------- settings persistence ---------- */
+
+// T6 (v1.3.0): only these two values are valid; anything else stored
+// by an older build or a hand-edited store falls back to terracotta.
+function normalizeSendButton(v) {
+    return v === 'black' ? 'black' : 'terracotta';
+}
 
 function loadSettings() {
     try {
@@ -56,6 +78,7 @@ function loadSettings() {
             settings = { ...settings, ...stExtensionSettings[EXTENSION_NAME] };
         }
     } catch (e) { /* ignore */ }
+    settings.sendButton = normalizeSendButton(settings.sendButton);
     return settings;
 }
 
@@ -106,14 +129,31 @@ function applyTheme() {
     const theme = resolveTheme();
     root.setAttribute('data-muse-theme', theme);
     root.setAttribute('data-muse-animations', settings.animations ? 'on' : 'off');
+    // T6 (v1.3.0): send-button color. The CSS token --muse-send follows
+    // this attribute; changing it re-colors #send_but immediately.
+    root.setAttribute('data-muse-send', normalizeSendButton(settings.sendButton));
     root.style.setProperty('--muse-bubble-radius', `${clampRadius(settings.bubbleRadius)}px`);
     // Also set the classic SillyTavern SmartTheme variables where the
     // host reads them, so panels that don't use our CSS still match.
+    // C5 (v1.2.1)：与 style.css 的 :root token 同步（之前是 v1.0 旧值
+    // #1e1e1c / #fafaf8 / #1c1c1a）。浅色：墨 #121212、纸 #f8f8f6、
+    // 用户气泡 #f0f0ee；深色：#f8f8f6、夜 #1f1f1e、气泡 #2c2c2a。
     try {
         const isDark = theme === 'dark';
-        root.style.setProperty('--SmartThemeBodyColor', isDark ? '#f2f2ee' : '#1e1e1c');
-        root.style.setProperty('--SmartThemeBlurTintColor', isDark ? 'rgba(28,28,26,0.88)' : 'rgba(250,250,248,0.88)');
-        root.style.setProperty('--SmartThemeChatTintColor', isDark ? '#1c1c1a' : '#fafaf8');
+        root.style.setProperty('--SmartThemeBodyColor', isDark ? '#f8f8f6' : '#121212');
+        root.style.setProperty('--SmartThemeBlurTintColor', isDark ? 'rgba(31,31,30,1)' : 'rgba(248,248,246,1)');
+        root.style.setProperty('--SmartThemeChatTintColor', isDark ? '#1f1f1e' : '#f8f8f6');
+        root.style.setProperty('--SmartThemeUserMesBlurTintColor', isDark ? 'rgba(44,44,42,1)' : 'rgba(240,240,238,1)');
+        root.style.setProperty('--SmartThemeBotMesBlurTintColor', isDark ? 'rgba(31,31,30,1)' : 'rgba(248,248,246,1)');
+        // mobile-native：theme-color 跟随主题走（状态栏/浏览器 chrome
+        // 的颜色与页面顶部一致；浅色纸白、深色夜色）。
+        let meta = document.querySelector('meta[name="theme-color"]');
+        if (!meta) {
+            meta = document.createElement('meta');
+            meta.setAttribute('name', 'theme-color');
+            document.head.appendChild(meta);
+        }
+        meta.setAttribute('content', isDark ? '#1f1f1e' : '#f8f8f6');
     } catch (e) { /* ignore */ }
 }
 
@@ -128,6 +168,7 @@ function clampRadius(v) {
 function buildSettingsHtml() {
     const theme = settings.theme;
     const radius = clampRadius(settings.bubbleRadius);
+    const send = normalizeSendButton(settings.sendButton);
     return `
 <div class="muse-theme-settings">
   <div class="inline-drawer">
@@ -143,6 +184,13 @@ function buildSettingsHtml() {
           <option value="auto" ${theme === 'auto' ? 'selected' : ''}>跟随系统</option>
           <option value="light" ${theme === 'light' ? 'selected' : ''}>浅色</option>
           <option value="dark" ${theme === 'dark' ? 'selected' : ''}>深色</option>
+        </select>
+      </label>
+      <label class="muse-theme-row">
+        <span>发送按钮</span>
+        <select id="muse-theme-send" class="text_pole">
+          <option value="terracotta" ${send === 'terracotta' ? 'selected' : ''}>陶土色</option>
+          <option value="black" ${send === 'black' ? 'selected' : ''}>黑色</option>
         </select>
       </label>
       <label class="muse-theme-row">
@@ -171,6 +219,18 @@ function bindSettingsUi(container) {
     if (anim) {
         anim.addEventListener('change', () => {
             settings.animations = !!anim.checked;
+            saveSettings();
+            applyTheme();
+        });
+    }
+    // T6 (v1.3.0): send-button color. saveSettings() persists to
+    // localStorage + the TauriTavern native store; applyTheme() flips
+    // data-muse-send at once, so the button re-colors immediately
+    // and the choice survives reload.
+    const send = container.querySelector('#muse-theme-send');
+    if (send) {
+        send.addEventListener('change', () => {
+            settings.sendButton = normalizeSendButton(send.value);
             saveSettings();
             applyTheme();
         });
@@ -309,8 +369,14 @@ function startNewChat() {
 
 function openCharactersAndFocusSearch() {
     try {
-        const toggle = document.querySelector('#rightNavHolder > .drawer-toggle, #right-nav-panel > .drawer-toggle');
-        if (toggle) toggle.click();
+        // C7 (v1.2.1)：先看角色抽屉是不是已经开着 —— 无条件 toggle.click()
+        // 会把已打开的抽屉关掉，用户搜着搜着面板就没了。只在没开时才点。
+        const drawer = document.querySelector('#rightNavHolder, #right-nav-panel');
+        const isOpen = !!(drawer && drawer.querySelector('.drawer-content.openDrawer'));
+        if (!isOpen) {
+            const toggle = document.querySelector('#rightNavHolder > .drawer-toggle, #right-nav-panel > .drawer-toggle');
+            if (toggle) toggle.click();
+        }
         window.setTimeout(() => {
             try {
                 const input = document.querySelector(SIDEBAR_CHAR_SEARCH_SELECTORS);
@@ -343,6 +409,16 @@ function setSidebarCollapsed(collapsed, animate) {
             else root.removeAttribute('data-muse-sidebar-shift');
         };
         if (collapsed) {
+            // C1 (v1.2.1)：收起前先关掉所有打开的抽屉面板 —— 收起态
+            // 的 transform 同样会让 holder 成为 fixed 面板的包含块，
+            // 面板会跟着侧栏一起平移出去、被裁掉。先关面板，再收侧栏。
+            try {
+                document.querySelectorAll('.drawer-content.openDrawer').forEach((panel) => {
+                    const toggle = panel.closest('.drawer')?.querySelector(':scope > .drawer-toggle');
+                    if (toggle) toggle.click();
+                    else panel.classList.remove('openDrawer');
+                });
+            } catch (e) { /* ignore */ }
             // 收起：侧栏先以 transform 平移出去，主区 margin 在动画结束后再切
             root.setAttribute('data-muse-sidebar', 'collapsed');
             if (shouldAnimate) sidebarShiftTimer = window.setTimeout(applyShift, 300);
@@ -444,10 +520,14 @@ function injectSidebar() {
             document.documentElement.setAttribute('data-muse-sidebar-shift', 'collapsed');
         }
         // 宿主晚加抽屉（第三方扩展）时补标签
+        // C13 (v1.2.1)：childList + subtree —— 只看 holder 直系子元素
+        // 会漏掉抽屉内部晚加的节点（比如开关文字是异步填的）。
+        // 循环风险没有：labelDrawers 只在“缺标签”时才改 DOM，第二遍
+        // 就无事可做，不会反复触发。
         if (!holder._museObserved && window.MutationObserver) {
             try {
                 const mo = new MutationObserver(() => labelDrawers(holder));
-                mo.observe(holder, { childList: true });
+                mo.observe(holder, { childList: true, subtree: true });
                 holder._museObserved = true;
             } catch (e) { /* ignore */ }
         }
@@ -500,7 +580,15 @@ function buildMobileSidebarNav() {
             btn.className = 'muse-mobile-nav';
             btn.setAttribute('aria-label', drawerLabelText(drawer));
             const icon = toggle.querySelector('.drawer-icon');
-            if (icon) btn.appendChild(icon.cloneNode(true));
+            if (icon) {
+                // C12 (v1.2.1)：克隆图标时去掉 id —— cloneNode(true) 会把
+                // 原节点的 id 一并复制，页面上出现两个相同 id，
+                // document.querySelector('#...') 会拿到错的那个。
+                const cloned = icon.cloneNode(true);
+                cloned.removeAttribute('id');
+                cloned.querySelectorAll('[id]').forEach((el) => el.removeAttribute('id'));
+                btn.appendChild(cloned);
+            }
             const label = document.createElement('span');
             label.className = 'muse-nav-label';
             label.textContent = drawerLabelText(drawer);
@@ -605,8 +693,8 @@ async function tryLoadSillyTavernApi() {
 }
 
 async function tryRegisterSlashCommand() {
-    // /muse-theme [light|dark|auto|on|off] — only if the host
-    // exposes registerSlashCommand; otherwise silently skip.
+    // /muse-theme [light|dark|auto|on|off] [/muse-theme send black|terracotta]
+    // — only if the host exposes registerSlashCommand; otherwise skip.
     const candidates = [
         '../../slash-commands.js',
         '../../../slash-commands.js',
@@ -618,20 +706,28 @@ async function tryRegisterSlashCommand() {
                 mod.registerSlashCommand(
                     'muse-theme',
                     (args) => {
-                        const arg = String(args || '').trim().toLowerCase();
+                        const parts = String(args || '').trim().toLowerCase().split(/\s+/).filter(Boolean);
+                        const arg = parts[0] || '';
+                        // T6 (v1.3.0): /muse-theme send black|terracotta
+                        if (arg === 'send' && (parts[1] === 'black' || parts[1] === 'terracotta')) {
+                            settings.sendButton = parts[1];
+                            saveSettings();
+                            applyTheme();
+                            return `Muse Theme: 发送按钮已切换为 ${parts[1] === 'black' ? '黑色' : '陶土色'}`;
+                        }
                         if (['light', 'dark', 'auto'].includes(arg)) {
                             settings.theme = arg;
                         } else if (arg === 'on' || arg === 'off') {
                             settings.animations = arg === 'on';
                         } else {
-                            return `Muse Theme: 当前主题 ${settings.theme}，动画 ${settings.animations ? '开' : '关'}。用法：/muse-theme light|dark|auto|on|off`;
+                            return `Muse Theme: 当前主题 ${settings.theme}，动画 ${settings.animations ? '开' : '关'}，发送按钮 ${normalizeSendButton(settings.sendButton) === 'black' ? '黑色' : '陶土色'}。用法：/muse-theme light|dark|auto|on|off；/muse-theme send black|terracotta`;
                         }
                         saveSettings();
                         applyTheme();
                         return `Muse Theme: 已切换为 ${settings.theme}，动画 ${settings.animations ? '开' : '关'}`;
                     },
                     [],
-                    '切换 Muse 主题：/muse-theme light|dark|auto|on|off',
+                    '切换 Muse 主题：/muse-theme light|dark|auto|on|off；发送按钮：/muse-theme send black|terracotta',
                     true,
                     true,
                 );
@@ -639,6 +735,32 @@ async function tryRegisterSlashCommand() {
             }
         } catch (e) { /* try next candidate */ }
     }
+}
+
+/* C2 (v1.2.1)：见过的消息不再动画。聊天虚拟化会反复挂载/卸载
+ * .mes 节点 —— 节点重挂载时会重播 animation，滚动时反复淡入。
+ * WeakSet 记见过的节点（节点被 GC 时自动释放，不用手动清）；
+ * 动画跑完（animationend）就摘掉 .muse-animated，下次重挂载
+ * 也不再有动画类可重播；subtree: true 才能看到嵌套的 .mes
+ *（有界虚拟化下 #chat 的直接子元素是楼层/spacer，不是 .mes）。 */
+const seenMessages = new WeakSet();
+
+function animateMessageNode(node) {
+    if (!node || node.nodeType !== 1 || !node.classList || !node.classList.contains('mes')) return;
+    if (seenMessages.has(node)) return;
+    seenMessages.add(node);
+    node.classList.add('muse-animated');
+    try {
+        // 只认自己的 museFadeUp 结束：animationend 会冒泡，头像的
+        // musePop（0.3s）比消息淡入（0.35s）先结束，别让它提前摘类。
+        const onEnd = (e) => {
+            if (e.target === node && e.animationName === 'museFadeUp') {
+                node.classList.remove('muse-animated');
+                node.removeEventListener('animationend', onEnd);
+            }
+        };
+        node.addEventListener('animationend', onEnd);
+    } catch (e) { /* ignore */ }
 }
 
 function watchChatForAnimations() {
@@ -652,13 +774,15 @@ function watchChatForAnimations() {
             if (!settings.animations) return;
             for (const m of mutations) {
                 for (const node of m.addedNodes || []) {
-                    if (node && node.nodeType === 1 && node.classList && node.classList.contains('mes')) {
-                        node.classList.add('muse-animated');
+                    if (!node || node.nodeType !== 1) continue;
+                    animateMessageNode(node);
+                    if (node.querySelectorAll) {
+                        node.querySelectorAll('.mes').forEach(animateMessageNode);
                     }
                 }
             }
         });
-        observer.observe(chat, { childList: true, subtree: false });
+        observer.observe(chat, { childList: true, subtree: true });
     } catch (e) { /* ignore */ }
 }
 
@@ -667,12 +791,16 @@ function watchChatForAnimations() {
  * 800ms / 15px 内的一次轻点才接管，focus({preventScroll:true})。
  * 不抄它的键盘手势守卫 / 滚动锁 —— 那些是几百行的输入拦截，
  * 带真机风险；主题不拥有滚动，键盘交给宿主。
- * 只在 iOS 触屏启用；长按选字、多指、已聚焦时一律走原生。 */
+ * 只在粗指针（触屏）启用；长按选字、多指、已聚焦时一律走原生。 */
 function installIOSComposerFocus() {
     try {
-        const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
+        // C6 (v1.2.1)：不用 UA 嗅探判断 iOS —— navigator.userAgent
+        // 不可靠（iPad 会伪装成 Mac），且 mobile-native 的硬规则是
+        // “媒体查询优于设备嗅探”。粗指针 = 触屏，直接用它 gate；
+        // 桌面触屏本（触屏 + 键盘）也不会误伤：轻点才接管，长按/
+        // 多指/已聚焦一律走原生。
         const isTouch = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
-        if (!isIOS || !isTouch) return;
+        if (!isTouch) return;
         let tap = null;
         document.addEventListener('touchstart', (e) => {
             tap = null;
@@ -698,7 +826,8 @@ function installIOSComposerFocus() {
     } catch (err) { /* never break load */ }
 }
 
-function watchSystemTheme() {    try {
+function watchSystemTheme() {
+    try {
         if (window.matchMedia) {
             const mq = window.matchMedia('(prefers-color-scheme: dark)');
             const handler = () => { if (settings.theme === 'auto') applyTheme(); };
@@ -719,6 +848,7 @@ async function init() {
             const got = await store.tryGetJson({ namespace: 'muse-theme', key: 'settings' });
             if (got && got.found && got.value) settings = { ...settings, ...got.value };
         }
+        settings.sendButton = normalizeSendButton(settings.sendButton);
     } catch (e) { /* ignore */ }
     applyTheme();
     watchSystemTheme();
@@ -747,7 +877,7 @@ async function init() {
         start();
     }
 
-    console.log('[Muse Theme] loaded — theme:', resolveTheme(), 'animations:', settings.animations);
+    console.log('[Muse Theme] loaded — theme:', resolveTheme(), 'animations:', settings.animations, 'send:', normalizeSendButton(settings.sendButton));
 }
 
 // The host loads index.js as a module; run init but never throw.

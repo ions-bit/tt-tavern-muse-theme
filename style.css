@@ -1,8 +1,29 @@
 /* ==========================================================================
-   Muse Theme for TT Tavern — style.css  ·  v1.2.0
+   Muse Theme for TT Tavern — style.css  ·  v1.3.0
    TauriTavern / TT 酒馆 (2.5.1, SillyTavern 1.18 前端) 原生扩展主题
    目标：像 Muse 一样精细、流畅、美观 —— 暖纸底、干净无底色的 AI 消息、
    浅灰圆角用户气泡、圆形头像、陶土色发送钮、柔和阴影、轻快动画。
+
+   v1.3.0：修 v1.2.x 的布局未知点 + 发送钮颜色设置。
+   T1 #top-bar 在 #sheld 之外：桌面侧栏模式下顶栏同样让位（left/right），
+   不再被 280px 侧栏盖住；收起态跟随 56px。
+   T2 用户消息头像放右：.mes 是否 flex 未核实，索性自己写死
+   display:flex + row-reverse（Claude Web official-layout 361 行同款），
+   气泡底色只留 .mes_block，头像不再陷进气泡里。
+   T3 收起态开面板：侧栏 transform 会让 holder 成为 fixed 面板
+   的包含块（v1.2.1 C1 只修了展开态 + 收起前关面板）；收起态
+   面板 left 改按 holder 坐标补偿，收起时开面板也不出屏。
+   T4 手机侧栏浮层：核查通过，无改动（只在抽屉栏模式出现，C8 已
+   解除宽度限制；iPad 是否抽屉栏模式仍需真机确认）。
+   T6 发送钮颜色：--muse-send token + data-muse-send 开关（陶土/黑）。
+
+   v1.2.1（审计补丁，code-review / frontend-design / mobile-native）：
+   C1 桌面第二列面板被裁（holder 的 will-change: transform）已修；
+   C4 全部 :hover 包进 (hover:hover) and (pointer:fine)；
+   C3 粗指针输入框 16px 防 iOS 缩放；C8 浮层侧栏不限宽度（iPad 抽屉栏）；
+   C9 32/36px 图标钮透明内边距补到 44px；C10 控件 user-select:none；
+   C11 html/body overscroll-behavior: none。C15 正文 15px 是有意的
+   Muse 选择，不改（见 body 规则旁注释）。
 
    v1.2.0 新增：Muse 式左侧边栏（品牌 + 搜索 + 新对话 + 导航分组 +
    底部用户/设置），抽屉面板以第二列形式在侧边栏右侧打开；所有酒馆
@@ -10,7 +31,8 @@
 
    由 index.js 控制：
      <html data-muse-theme="light|dark" data-muse-animations="on|off"
-           data-muse-sidebar="collapsed|expanded">
+           data-muse-sidebar="collapsed|expanded"
+           data-muse-send="terracotta|black">
      --muse-bubble-radius (8–28px), --muse-sidebar-width (280px)
 
    ── 设计取舍（自己的判断，不是照搬参考）──
@@ -59,8 +81,9 @@
    · 侧栏开合 300ms transform 平移；面板滑入 300ms transform +
      opacity；消息入场 350ms 一次淡入上浮，只加给新节点
      （.muse-animated），滚动/重挂载不重播；不做大面积交错。
-   · will-change 只给正在动的三个东西：侧栏、打开中的面板、
-     新消息节点。动画开关与 prefers-reduced-motion 都生效。
+   · will-change 只给正在动的两个东西：打开中的面板、新消息节点。
+     侧栏 holder 绝不能加 will-change: transform（v1.2.1 C1：会让
+     fixed 第二列面板被裁掉）；收起时先关面板再加 transform。
 
    ── 无障碍 / 技能检查表（ui-ux-pro-max、web-design-guidelines、
    hallmark 的规则，不用它们自动挑的配色）──
@@ -120,7 +143,8 @@
    · 菜单裁剪（参考仓 2.0.146 修过的问题）：.mes / .mes_block
      不设 overflow:hidden，让消息内的弹出菜单不被卡片裁掉。
    · 动画只用 transform / opacity，不触发布局；will-change 只给
-     新消息节点；尊重 prefers-reduced-motion 与动画开关。
+     新消息节点和打开中的面板（侧栏 holder 除外，见上）；尊重
+     prefers-reduced-motion 与动画开关。
    ========================================================================== */
 
 /* ---------- 设计 tokens：浅色（Claude 官方日间，见文件头） ---------- */
@@ -140,6 +164,10 @@
   --muse-border-strong: rgba(31, 31, 30, 0.25);
   --muse-accent: #d97757;        /* 陶土：发送钮 / 图形强调 */
   --muse-accent-hover: #c6613f;
+  --muse-send: #d97757;           /* T6 (v1.3.0)：发送钮底色，默认陶土；
+                                    data-muse-send="black" 时改墨色，
+                                    --muse-accent 本身不动（链接/强调仍陶土） */
+  --muse-send-hover: #c6613f;
   --muse-accent-text: #b4552f;   /* 陶土文字：链接、引用（纸上 4.61:1；
                                     原陶土 #d97757 作文字只有 2.94:1） */
   --muse-on-accent: #ffffff;
@@ -214,6 +242,8 @@
   --muse-border-strong: rgba(226, 225, 218, 0.25);
   --muse-accent: #d97757;
   --muse-accent-hover: #c6613f;
+  --muse-send: #d97757;           /* T6 (v1.3.0)：发送钮底色，默认陶土 */
+  --muse-send-hover: #c6613f;
   --muse-accent-text: #d97757;   /* 深色底上陶土文字 5.28:1，通过 */
   --muse-on-accent: #ffffff;
   --muse-accent-soft: #3a2a22;
@@ -261,6 +291,8 @@
     --muse-border-strong: rgba(226, 225, 218, 0.25);
     --muse-accent: #d97757;
     --muse-accent-hover: #c6613f;
+    --muse-send: #d97757;           /* T6 (v1.3.0)：发送钮底色，默认陶土 */
+    --muse-send-hover: #c6613f;
     --muse-accent-text: #d97757;
     --muse-on-accent: #ffffff;
     --muse-accent-soft: #3a2a22;
@@ -287,15 +319,30 @@
   }
 }
 
+/* ---------- 发送钮颜色（T6 v1.3.0） ----------
+   默认陶土（--muse-send 上面已定义）；黑色选项用 Muse 墨色 #1e1e1c，
+   悬停 #2c2c2a（深色底 token，比墨色亮一档、看得出变化）。
+   白字/白图标在墨色上约 16.7:1、在陶土上 3.12:1（图标按图形 3:1 计，
+   两者都通过）。只换发送钮，不动 --muse-accent。
+   放在自动模式块之后：与 :root[data-muse-theme="dark"] 同级特异度，
+   后出现的赢，深色 + 黑色组合也生效。 */
+:root[data-muse-send="black"] {
+  --muse-send: #1e1e1c;
+  --muse-send-hover: #2c2c2a;
+}
+
 /* ==========================================================================
    基础：底色、字体、触摸
    ========================================================================== */
 html {
   -webkit-text-size-adjust: 100%;
   -webkit-tap-highlight-color: transparent;
+  overscroll-behavior: none;   /* C11 (v1.2.1)：根部禁橡皮筋/下拉刷新；
+                                  内层滚动容器仍用 contain，各自回弹 */
 }
 
 body {
+  overscroll-behavior: none;   /* C11：同上，html、body 都禁 */
   overflow-x: clip;   /* 横向不溢出（hallmark：clip，不是 hidden/100vw） */
 }
 
@@ -307,7 +354,8 @@ body,
   color: var(--muse-text);
   font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC",
     "Hiragino Sans GB", "Segoe UI", "Microsoft YaHei", sans-serif;
-  font-size: 15px;
+  font-size: 15px;   /* C15 (v1.2.1)：15px 是有意的 Muse 选择（低于 16px
+                        基线但消息正文用 1em 跟随宿主滑杆），确认不改 */
   line-height: 1.7;
   overflow-x: hidden;
 }
@@ -385,13 +433,18 @@ body,
   border-radius: 14px;
 }
 
-/* 用户消息：浅灰圆角气泡（保留，见文件头取舍说明） */
-.mes[is_user="true"],
-.mes.user_mes,
-.mes.user,
-.mes[is_user="true"] .mes_block {
+/* 用户消息：浅灰圆角气泡（保留，见文件头取舍说明）。
+   T2 (v1.3.0)：底色只留在 .mes_block 上 —— .mes 本体现在是
+   flex 行（头像 + 内容列），底色留在 .mes 上会把头像也包进
+   气泡里。内边距跟着底色走：原来靠 .mes 的 padding 撑气泡，
+   现在用户消息的 .mes padding 归零（见下条），气泡自己的
+   padding 顶上。 */
+.mes[is_user="true"] .mes_block,
+.mes.user_mes .mes_block,
+.mes.user .mes_block {
   background: var(--muse-user-bg);
   border-radius: var(--muse-bubble-radius);
+  padding: var(--muse-space-md) var(--muse-space-lg);
 }
 
 /* AI 消息：干净、无底色 —— Muse 的核心观感 */
@@ -403,9 +456,33 @@ body,
   box-shadow: none;
 }
 
-/* 用户消息行：头像放右（宿主 .mes 是 flex 时才生效，否则无害） */
-.mes[is_user="true"] {
+/* 用户消息行：头像放右。
+   T2 (v1.3.0)：宿主 .mes 是否 flex 无法本地核实 —— IPA 里没有
+   主 CSS，tt-docs 也没写；Claude Web 的 official-layout 361 行
+   要显式写 display:flex 才敢用 row-reverse，day-pc 只写
+   flex-direction 是假定宿主已是 flex。这里自己写死 display:flex，
+   两种情况都生效；#chat > 开头是为压过宿主可能写的 #chat .mes。
+   头像 36px 钉死在右、内容列 min-width: 0 不被长词撑爆；内容列
+   是竖向 flex、子项靠右收（align-items: flex-end），短消息的
+   气泡贴右，长文本仍占满可用宽。万一宿主用更高特异度覆盖了
+   display，row-reverse 失效时头像只是留在左边，不重叠、不裁剪。 */
+#chat > .mes[is_user="true"],
+#chat > .mes.user_mes,
+#chat > .mes.user {
+  display: flex;
   flex-direction: row-reverse;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 0;
+}
+#chat > .mes[is_user="true"] > .mes_block,
+#chat > .mes.user_mes > .mes_block,
+#chat > .mes.user > .mes_block {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
 }
 .mes[is_user="true"] .ch_name {
   justify-content: flex-end;
@@ -459,13 +536,19 @@ body,
     opacity: 1;
   }
 }
-.mes:hover .mes_buttons,
+/* 键盘焦点时也显示操作钮（不 gate 在 hover 媒体查询里，触屏+键盘也需要） */
 .mes:focus-within .mes_buttons,
-.mes:hover .extraMesButtons,
 .mes:focus-within .extraMesButtons,
-.mes:hover .mes_edit_buttons,
 .mes:focus-within .mes_edit_buttons {
   opacity: 1;
+}
+/* 悬停显示操作钮：只在能悬停的设备上（见 C4，触屏上 hover 会粘住） */
+@media (hover: hover) and (pointer: fine) {
+  .mes:hover .mes_buttons,
+  .mes:hover .extraMesButtons,
+  .mes:hover .mes_edit_buttons {
+    opacity: 1;
+  }
 }
 .mes .mes_buttons .menu_button,
 .mes .extraMesButtons .mes_button,
@@ -481,10 +564,14 @@ body,
 .mes .extraMesButtons .mes_create_branch {
   color: var(--muse-text-soft);
 }
-.mes .extraMesButtons .mes_copy:hover,
-.mes .extraMesButtons .mes_narrate:hover {
-  color: var(--muse-text);
+
+@media (hover: hover) and (pointer: fine) {
+  .mes .extraMesButtons .mes_copy:hover,
+  .mes .extraMesButtons .mes_narrate:hover {
+    color: var(--muse-text);
+  }
 }
+
 
 /* 切换回复（swipe）：小圆点计数 + 32px 切换钮 */
 .mes .swipeRightBlock .swipe_right {
@@ -551,11 +638,15 @@ body,
   border-bottom: 1px solid transparent;
   transition: border-color var(--muse-duration-hover) var(--muse-ease);
 }
-.mes_text a:hover,
-.mes_reasoning a:hover,
-.mes .mes_text a:hover {
-  border-bottom-color: var(--muse-accent-text);
+
+@media (hover: hover) and (pointer: fine) {
+  .mes_text a:hover,
+  .mes_reasoning a:hover,
+  .mes .mes_text a:hover {
+    border-bottom-color: var(--muse-accent-text);
+  }
 }
+
 
 .mes_text em,
 .mes_text i,
@@ -868,15 +959,19 @@ input[type="submit"] {
   touch-action: manipulation;   /* 点按不触发双击缩放 */
   /* 只过渡 transform / 背景 / 颜色 / 透明度；不 transition: all，
      不动 box-shadow、width、height、margin、padding、top、left */
-  transition: transform 0.18s var(--muse-ease),
+  transition: transform 0.15s var(--muse-ease), /* mobile-native: 按压反馈 100–160ms */
     background var(--muse-duration-hover) var(--muse-ease),
     color var(--muse-duration-hover) var(--muse-ease),
     opacity var(--muse-duration-hover) var(--muse-ease);
 }
-button:hover,
-.menu_button:hover {
-  transform: scale(1.04);
+
+@media (hover: hover) and (pointer: fine) {
+  button:hover,
+  .menu_button:hover {
+    transform: scale(1.04);
+  }
 }
+
 button:active,
 .menu_button:active {
   transform: scale(0.96);
@@ -893,14 +988,63 @@ textarea:focus-visible,
   outline-offset: 2px;
 }
 
-/* 发送钮：32px 陶土圆钮 —— Claude 的签名色（见文件头取舍说明） */
+/* C10 (v1.2.1)：控件上的文字不可选、长按不弹 callout —— 只给控件，
+   绝不给 body/正文（用户要复制地址、报错、订单号，那是内容）。 */
+button,
+[role="button"],
+.drawer-toggle,
+.muse-mobile-nav {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+/* C9 (v1.2.1)：44px 触摸目标。视觉保持 32/36px：透明内边距补足
+   点击区，margin 负值抵消、布局不动；background-clip: content-box
+   让背景（陶土钮、悬停底色）只画在 32px 内容框里，不放大。
+   #send_but 另去 box-shadow：阴影按 border-box 画，44px 的框会
+    halo 出一圈淡影；扁平陶土圆钮本来就不需要阴影。
+   已是 44px 的不用改：.mes_buttons .menu_button（32px + 两侧 6px
+   padding = 44px）、导航行/搜索框/新对话按钮（min-height 44px）。 */
+#send_but {
+  padding: 6px;
+  margin: -6px;
+  background-clip: content-box;
+  box-shadow: none;
+}
+.mes .swipeRightBlock .swipe_right {
+  padding: 6px;
+  margin: -6px;
+  background-clip: content-box;
+}
+#options_button {
+  padding: 6px;
+  /* 左边保留原来 2px 的间距：-4px margin + 6px padding = +2px */
+  margin: -6px -6px -6px -4px;
+  background-clip: content-box;
+}
+.muse-sidebar-collapse,
+.muse-mobile-close {
+  padding: 4px;
+  margin: -4px;
+  background-clip: content-box;
+}
+#leftSendForm > div,
+#rightSendForm > div:not(.mes_stop) {
+  padding: 6px;
+  margin: -6px;
+}
+
+/* 发送钮：32px 圆钮 —— 默认陶土（Claude 的签名色，见文件头取舍
+   说明）；颜色走 --muse-send，设置里可切黑色（T6 v1.3.0），
+   --muse-accent 本身不动。 */
 #send_but {
   width: 32px;
   height: 32px;
   min-width: 32px;
   min-height: 32px;
   padding: 0;
-  background: var(--muse-accent);
+  background: var(--muse-send);
   color: var(--muse-on-accent);
   border: none;
   box-shadow: var(--muse-shadow-sm);
@@ -908,10 +1052,14 @@ textarea:focus-visible,
   align-items: center;
   justify-content: center;
 }
-#send_but:hover {
-  background: var(--muse-accent-hover);
-  transform: scale(1.06);
+
+@media (hover: hover) and (pointer: fine) {
+  #send_but:hover {
+    background: var(--muse-send-hover);
+    transform: scale(1.06);
+  }
 }
+
 #send_but:active {
   transform: scale(0.94);
 }
@@ -927,12 +1075,16 @@ textarea:focus-visible,
   min-width: 36px;
   min-height: 36px;
 }
-#send_form .menu_button:hover,
-#chat .menu_button:hover,
-#form_sheld .menu_button:hover {
-  color: var(--muse-text);
-  background: var(--muse-accent-soft);
+
+@media (hover: hover) and (pointer: fine) {
+  #send_form .menu_button:hover,
+  #chat .menu_button:hover,
+  #form_sheld .menu_button:hover {
+    color: var(--muse-text);
+    background: var(--muse-accent-soft);
+  }
 }
+
 
 /* ==========================================================================
    顶栏与抽屉：36px 导航行、9px 圆角、扁平 + 发丝线
@@ -981,9 +1133,13 @@ html[data-tt-drawer-bar] {
   max-height: 20px;
   margin: 0 1px;
 }
-#top-settings-holder > .drawer > .drawer-toggle:hover {
-  background: var(--muse-bg-soft);
+
+@media (hover: hover) and (pointer: fine) {
+  #top-settings-holder > .drawer > .drawer-toggle:hover {
+    background: var(--muse-bg-soft);
+  }
 }
+
 
 /* #top-bar 里的抽屉图标是 16px（与上条 20px 是两个位置，别混） */
 #top-bar .drawer-icon > .fa-solid,
@@ -1027,9 +1183,13 @@ html[data-tt-drawer-bar] {
   padding: 10px 12px;
   transition: background var(--muse-duration-fast) var(--muse-ease);
 }
-.inline-drawer-header:hover {
-  background: var(--muse-bg-soft);
+
+@media (hover: hover) and (pointer: fine) {
+  .inline-drawer-header:hover {
+    background: var(--muse-bg-soft);
+  }
 }
+
 .inline-drawer-toggle {
   min-height: 44px;
   display: flex;
@@ -1043,9 +1203,13 @@ html[data-tt-drawer-bar] {
   padding: 0 10px;
   transition: background var(--muse-duration-fast) var(--muse-ease);
 }
-.recentChat:hover {
-  background: var(--muse-bg-soft);
+
+@media (hover: hover) and (pointer: fine) {
+  .recentChat:hover {
+    background: var(--muse-bg-soft);
+  }
 }
+
 .recentChat .characterName {
   font-size: 15px;
   font-weight: 500;
@@ -1064,11 +1228,17 @@ html[data-tt-drawer-bar] {
    底部用户/设置。面板内容一律不动，打开时以第二列形式出现在侧栏
    右侧；手机 / 抽屉栏模式下恢复宿主原生抽屉行为，只换皮肤。
 
-   布局假设（需真机验证）：#sheld 是主区容器，侧栏 fixed 后主区用
-   margin-left 让位；若宿主把 #top-settings-holder 放在 #sheld 的
-   flex 流里，fixed 会把它移出流，margin-left 同样补位 —— 两种
-   情况都成立；若 #top-bar 在 #sheld 之外，它需要同样的 margin，
-   目前只给了 #sheld，真机上若顶栏被侧栏盖住就补一条。
+   布局假设（T1 v1.3.0 已核查，见下）：
+   #sheld 是主区容器，侧栏 fixed 后主区用 margin-left 让位；
+   #top-bar 与 #sheld 是 body 下的平级元素（Claude Web
+   official-layout.js 1092 行把两者并列为 body 的直接子级；
+   tt-docs Layout.md 也称 #top-settings-holder > .drawer 为
+   “页面顶层抽屉”，即 #top-bar 是顶栏、#top-settings-holder
+   是它里面的抽屉容器）—— 所以 #top-bar 在 #sheld 之外，
+   #sheld 的 margin-left 帮不到它，顶栏要自己让位（T1 补的
+   left/right 规则）。若 #top-bar 是 static 流内元素，这两条
+   left/right 不生效，但 static 元素画在 fixed 侧栏之下、也
+   不会挡点击，同样无害。
    ========================================================================== */
 
 /* 注入元素的通用样式（所有宽度下都生效，手机菜单里也一样） */
@@ -1103,10 +1273,14 @@ html[data-tt-drawer-bar] {
   background: transparent;
   border: none;
 }
-.muse-sidebar-collapse:hover {
-  color: var(--muse-text);
-  background: var(--muse-nav-hover);
+
+@media (hover: hover) and (pointer: fine) {
+  .muse-sidebar-collapse:hover {
+    color: var(--muse-text);
+    background: var(--muse-nav-hover);
+  }
 }
+
 
 .muse-sidebar-search {
   order: 5;
@@ -1147,11 +1321,15 @@ html[data-tt-drawer-bar] {
   font-size: 14px;
   font-weight: 500;
   transition: background-color var(--muse-duration-hover) var(--muse-ease),
-    transform 0.18s var(--muse-ease);
+    transform 0.15s var(--muse-ease); /* mobile-native: 按压反馈 100–160ms */
 }
-.muse-sidebar-new:hover {
-  background: var(--muse-bg-soft);
+
+@media (hover: hover) and (pointer: fine) {
+  .muse-sidebar-new:hover {
+    background: var(--muse-bg-soft);
+  }
 }
+
 .muse-sidebar-new .muse-plus {
   font-size: 18px;
   line-height: 1;
@@ -1198,9 +1376,13 @@ html[data-tt-drawer-bar] {
   overflow: hidden;
   transition: background-color var(--muse-duration-hover) var(--muse-ease);
 }
-#top-settings-holder > .drawer > .drawer-toggle:hover {
-  background: var(--muse-nav-hover);
+
+@media (hover: hover) and (pointer: fine) {
+  #top-settings-holder > .drawer > .drawer-toggle:hover {
+    background: var(--muse-nav-hover);
+  }
 }
+
 /* 打开中的面板：导航行高亮（:has 需 iOS 15.4+，低版本只是不高亮） */
 #top-settings-holder > .drawer:has(> .drawer-content.openDrawer) > .drawer-toggle {
   background: var(--muse-nav-active);
@@ -1281,14 +1463,21 @@ html[data-muse-sidebar="collapsed"] .muse-rail-mini {
     display: none;
   }
 }
+/* T4 (v1.3.0)：抽屉栏模式也不用它。桌面侧栏在该模式下被宿主隐藏，
+   展开钮没有意义；且 C8 之后汉堡钮在任何宽度都出现，若收起态
+   设置还在（settings.sidebarCollapsed 跨设备同步），两个 44px
+   圆钮会叠在同一个 (12px, 12px) 位置上。 */
+html[data-tt-drawer-bar] .muse-rail-mini {
+  display: none;
+}
 
-/* ── 手机侧栏浮层（v1.2.0 自查补的）──
+/* ── 手机侧栏浮层（v1.2.0 自查补的，v1.2.1 C8：不限宽度）──
    TT iOS 的抽屉栏模式（html[data-tt-drawer-bar]）会把
    #top-settings-holder 整个隐藏，桌面侧栏在手机上看不到。
-   所以 ≤700px 且抽屉栏模式时，另起一个独立的侧栏浮层：左上角
-   出现一个 44px 汉堡钮，点开后侧栏从左侧滑入（transform 300ms），
-   里面的每一项都是代点原生抽屉开关的代理按钮，面板仍以宿主
-   原生的 100dvh 抽屉形式打开 —— 功能一个不少。
+   所以抽屉栏模式时（任何宽度，包括 iPad 701–1024px），另起一个
+   独立的侧栏浮层：左上角出现一个 44px 汉堡钮，点开后侧栏从左侧
+   滑入（transform 300ms），里面的每一项都是代点原生抽屉开关的
+   代理按钮，面板仍以宿主原生的 100dvh 抽屉形式打开 —— 功能一个不少。
    不是抽屉栏模式时（宿主自己的手机菜单可用），浮层不出现，
    避免两个侧栏打架。 */
 .muse-mobile-menu,
@@ -1296,109 +1485,116 @@ html[data-muse-sidebar="collapsed"] .muse-rail-mini {
 .muse-mobile-scrim {
   display: none;
 }
-@media (max-width: 700px) {
-  html[data-tt-drawer-bar] .muse-mobile-menu {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    position: fixed;
-    left: 12px;
-    top: calc(12px + env(safe-area-inset-top, 0px));
-    z-index: 45;
-    width: 44px;
-    height: 44px;
-    padding: 0;
-    border: 1px solid var(--muse-border);
-    border-radius: 50%;
-    background: var(--muse-surface);
-    color: var(--muse-text);
-    font-size: 20px;
-    line-height: 1;
-    box-shadow: var(--muse-shadow-sm);
-  }
-  html[data-tt-drawer-bar] .muse-mobile-scrim {
-    display: block;
-    position: fixed;
-    inset: 0;
-    z-index: 48;
-    background: rgba(18, 18, 18, 0.32);
-    opacity: 0;
-    pointer-events: none;
-    transition: opacity var(--muse-duration) var(--muse-ease);
-  }
-  html[data-tt-drawer-bar] .muse-mobile-sidebar {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    position: fixed;
-    left: 0;
-    top: 0;
-    bottom: 0;
-    z-index: 49;
-    width: min(280px, 85vw);
-    padding: 12px 10px calc(12px + env(safe-area-inset-bottom, 0px));
-    background: var(--muse-sidebar-bg);
-    border-right: 1px solid var(--muse-border);
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    transform: translateX(-105%);
-    visibility: hidden;   /* 关着时不可 Tab 到里面 */
-    transition: transform var(--muse-duration) var(--muse-ease),
-      visibility 0s var(--muse-duration);
-    will-change: transform;
-  }
-  html[data-tt-drawer-bar][data-muse-mobile-sidebar="open"] .muse-mobile-sidebar {
-    transform: translateX(0);
-    visibility: visible;
-    transition: transform var(--muse-duration) var(--muse-ease),
-      visibility 0s 0s;
-  }
-  html[data-tt-drawer-bar][data-muse-mobile-sidebar="open"] .muse-mobile-scrim {
-    opacity: 1;
-    pointer-events: auto;
-  }
-  .muse-mobile-sidebar .muse-sidebar-brand {
-    padding-left: 12px;
-  }
-  .muse-mobile-nav {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    width: 100%;
-    min-height: 44px;
-    padding: 0 12px;
-    border: none;
-    border-radius: var(--muse-radius-md);
-    background: transparent;
-    color: var(--muse-text);
-    font-size: 14px;
-    font-weight: 500;
-    text-align: left;
-    overflow: hidden;
-    transition: background-color var(--muse-duration-hover) var(--muse-ease);
-  }
+/* C8 (v1.2.1)：浮层侧栏不再限 ≤700px。抽屉栏模式在 iPad（701–1024px）
+   也会隐藏 #top-settings-holder，浮层必须在所有宽度下都能出现。
+   html[data-tt-drawer-bar] 本身就是开关（该模式只在 iOS 上出现），
+   不再按宽度 gate；未核实：iPad 上宿主是否也是抽屉栏模式。 */
+html[data-tt-drawer-bar] .muse-mobile-menu {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  position: fixed;
+  left: 12px;
+  top: calc(12px + env(safe-area-inset-top, 0px));
+  z-index: 45;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid var(--muse-border);
+  border-radius: 50%;
+  background: var(--muse-surface);
+  color: var(--muse-text);
+  font-size: 20px;
+  line-height: 1;
+  box-shadow: var(--muse-shadow-sm);
+}
+html[data-tt-drawer-bar] .muse-mobile-scrim {
+  display: block;
+  position: fixed;
+  inset: 0;
+  z-index: 48;
+  background: rgba(18, 18, 18, 0.32);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--muse-duration) var(--muse-ease);
+}
+html[data-tt-drawer-bar] .muse-mobile-sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  position: fixed;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  z-index: 49;
+  width: min(280px, 85vw);
+  padding: 12px 10px calc(12px + env(safe-area-inset-bottom, 0px));
+  background: var(--muse-sidebar-bg);
+  border-right: 1px solid var(--muse-border);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  transform: translateX(-105%);
+  visibility: hidden;   /* 关着时不可 Tab 到里面 */
+  transition: transform var(--muse-duration) var(--muse-ease),
+    visibility 0s var(--muse-duration);
+  will-change: transform;
+}
+html[data-tt-drawer-bar][data-muse-mobile-sidebar="open"] .muse-mobile-sidebar {
+  transform: translateX(0);
+  visibility: visible;
+  transition: transform var(--muse-duration) var(--muse-ease),
+    visibility 0s 0s;
+}
+html[data-tt-drawer-bar][data-muse-mobile-sidebar="open"] .muse-mobile-scrim {
+  opacity: 1;
+  pointer-events: auto;
+}
+.muse-mobile-sidebar .muse-sidebar-brand {
+  padding-left: 12px;
+}
+.muse-mobile-nav {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 12px;
+  border: none;
+  border-radius: var(--muse-radius-md);
+  background: transparent;
+  color: var(--muse-text);
+  font-size: 14px;
+  font-weight: 500;
+  text-align: left;
+  overflow: hidden;
+  transition: background-color var(--muse-duration-hover) var(--muse-ease);
+}
+
+@media (hover: hover) and (pointer: fine) {
   .muse-mobile-nav:hover {
     background: var(--muse-nav-hover);
   }
-  .muse-mobile-nav .muse-nav-label {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .muse-mobile-close {
-    flex: 0 0 36px;
-    width: 36px;
-    height: 36px;
-    min-width: 36px;
-    min-height: 36px;
-    padding: 0;
-    font-size: 18px;
-    line-height: 1;
-    color: var(--muse-text-soft);
-    background: transparent;
-    border: none;
-  }
 }
+
+.muse-mobile-nav .muse-nav-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.muse-mobile-close {
+  flex: 0 0 36px;
+  width: 36px;
+  height: 36px;
+  min-width: 36px;
+  min-height: 36px;
+  padding: 0;
+  font-size: 18px;
+  line-height: 1;
+  color: var(--muse-text-soft);
+  background: transparent;
+  border: none;
+}
+
 
 /* ── 桌面侧栏模式：≥701px 且不是抽屉栏模式 ── */
 @media (min-width: 701px) {
@@ -1420,12 +1616,37 @@ html[data-muse-sidebar="collapsed"] .muse-rail-mini {
     overflow-x: hidden;
     overscroll-behavior: contain;
     z-index: 30;
-    will-change: transform;
+    /* C1 (v1.2.1)：这里绝不能写 will-change: transform —— 它会让
+       #top-settings-holder 变成 fixed 后代的包含块，桌面第二列面板
+       .drawer-content.openDrawer（position: fixed; left: 280px）会被
+       定位到侧栏内部并被 overflow-x: hidden 裁掉、看不见。
+       去掉 will-change 后 fixed 面板以视口为包含块，left: 280px
+       才是对的；侧栏自身的 transform 过渡不需要 will-change 提示。
+       收起时若有面板开着，setSidebarCollapsed() 会先关掉它
+       （收起态的 transform 同样会形成包含块）。 */
     transition: transform var(--muse-duration) var(--muse-ease);
   }
   /* 主区让位：margin 静态切换，不做动画（动画只动 transform） */
   html:not([data-tt-drawer-bar]) #sheld {
     margin-left: var(--muse-sidebar-width);
+  }
+  /* T1 (v1.3.0)：顶栏也要让位。#top-bar 与 #sheld 平级（见侧栏节
+     注释），#sheld 的 margin-left 帮不到它；不补这条，fixed 的
+     280px 侧栏会盖住顶栏左端 —— 顶栏是 fixed 全宽条（z-index
+     约 3000，Claude Web 1636 行记过它会把侧栏整条盖住约 60ms），
+     被盖的不只是背景：顶栏左端那 280px 点按会被顶栏截走，
+     侧栏品牌行 / 收起钮点不到。left + right + width: auto：
+     fixed/absolute 顶栏从 x=280 开始、右沿贴视口；static 顶栏
+     不吃 left/right，但 static 本来就画在 fixed 侧栏之下、无害。
+     不用 margin-left：fixed 元素 margin-left 会让宽 100% 的条
+     向右溢出 280px。收起态跟 #sheld 一样，等 shift 落位再跳。 */
+  html:not([data-tt-drawer-bar]) #top-bar {
+    left: var(--muse-sidebar-width);
+    right: 0;
+    width: auto;
+  }
+  html:not([data-tt-drawer-bar])[data-muse-sidebar-shift="collapsed"] #top-bar {
+    left: var(--muse-sidebar-collapsed);
   }
   /* 收起：侧栏先以 transform 平移出去（300ms），主区 margin 由
      index.js 在动画结束后再切换 —— 全程没有布局抖动 */
@@ -1452,7 +1673,10 @@ html[data-muse-sidebar="collapsed"] .muse-rail-mini {
 
   /* 面板以第二列打开：固定在侧栏右侧，300ms transform + opacity 滑入。
      桌面规则比文件下方通用的 .drawer-content.openDrawer 动画更具体，
-     因此桌面用这条，手机用那条，不会双重动画。 */
+     因此桌面用这条，手机用那条，不会双重动画。
+     z-index 50：万一 #top-bar 不形成层叠上下文，面板也要压过收起后
+     的展开钮（.muse-rail-mini，z-index 40）；弹窗是宿主高 z-index，
+     面板盖不住弹窗，是对的。 */
   html:not([data-tt-drawer-bar]) #top-settings-holder > .drawer > .drawer-content.openDrawer {
     position: fixed;
     left: var(--muse-sidebar-width);
@@ -1466,12 +1690,20 @@ html[data-muse-sidebar="collapsed"] .muse-rail-mini {
     padding: 16px;
     overflow-y: auto;
     overscroll-behavior: contain;
-    z-index: 20;
+    z-index: 50;
     will-change: transform, opacity;
     animation: musePanelIn var(--muse-duration) var(--muse-ease) both;
   }
+  /* T3 (v1.3.0)：收起态开面板的定位补偿。v1.2.1 C1 只修了展开态
+     （去掉 holder 的 will-change）+ 收起前关面板，但收起后仍能
+     点 56px 图标条上的开关开面板 —— 此时 holder 有 transform，
+     它就是 fixed 面板的包含块：left: 56px 是相对 holder（已平移
+     -224px）算的，面板会落在视口 -168px 处，整个出屏。
+     所以收起态 left 写 280px（= 侧栏全宽）：相对 holder 算，
+     -224 + 280 = 视口 56px，正好贴在收起的图标条右侧；展开时
+     面板跟着侧栏一起滑回 280px，没有跳变。宽仍按 100vw - 56px 算。 */
   html:not([data-tt-drawer-bar])[data-muse-sidebar-shift="collapsed"] #top-settings-holder > .drawer > .drawer-content.openDrawer {
-    left: var(--muse-sidebar-collapsed);
+    left: var(--muse-sidebar-width);
     width: min(360px, calc(100vw - var(--muse-sidebar-collapsed)));
   }
 }
@@ -1550,6 +1782,23 @@ textarea.text_pole:focus {
   border-color: var(--muse-border-strong);
   box-shadow: var(--muse-shadow-sm);
   outline: none;
+}
+
+/* C3 (v1.2.1)：iOS Safari 在输入框字号 < 16px 时会整体缩放页面，
+   且失焦后不缩回来。粗指针设备上把所有输入框提到 16px。
+   绝不用 maximum-scale=1 / user-scalable=no 禁缩放（无障碍失败）。 */
+@media (pointer: coarse) {
+  #send_textarea,
+  #send_form textarea,
+  textarea#send_textarea,
+  .muse-sidebar-search input,
+  select.text_pole,
+  input.text_pole,
+  textarea.text_pole,
+  .muse-theme-settings select,
+  .muse-theme-settings input[type="text"] {
+    font-size: 16px;
+  }
 }
 
 /* 滑杆 / 开关：陶土强调色 */

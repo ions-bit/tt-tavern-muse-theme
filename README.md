@@ -26,7 +26,7 @@
 
 ## 布局：Muse 的样子，酒馆的功能一个不少
 
-桌面（宽屏）上，左侧是 Muse 式侧栏，主区是居中的聊天列（最宽 768px），顶栏极简，输入框和聊天列同宽居中。手机上侧栏恢复成宿主原生的抽屉（从左滑入、全宽），只是换了 Muse 皮肤。
+桌面（宽屏）上，左侧是 Muse 式侧栏，主区是居中的聊天列（最宽 768px），顶栏极简，输入框和聊天列同宽居中。手机 / iPad 的抽屉栏模式下，左上角出现汉堡钮，点开是独立的浮层侧栏（和桌面侧栏同样的导航），面板仍以宿主原生的抽屉形式打开。
 
 | Muse 的元素 | 在酒馆里的位置 | 说明 |
 |---|---|---|
@@ -47,6 +47,7 @@
 - **主题**：跟随系统 / 浅色 / 深色
 - **UI 动画**：开 / 关
 - **气泡圆角**：8–28px 滑动调节
+- **发送钮颜色**（v1.3.0）：陶土色 / 黑色，默认陶土；黑色用 Muse 墨色 #1e1e1c
 
 也可以在聊天里用斜杠命令（如果当前版本支持）：
 
@@ -56,14 +57,44 @@
 /muse-theme auto
 /muse-theme on
 /muse-theme off
+/muse-theme send black
+/muse-theme send terracotta
 ```
+
+## v1.3.0 改了什么
+
+- **T1 顶栏不再被侧栏盖住**：核查确认 `#top-bar` 与 `#sheld` 是 body 下的平级元素（`#top-bar` 在 `#sheld` 之外），桌面侧栏模式下顶栏同样让位（left/right），收起态跟随 56px 图标条。
+- **T2 用户消息头像放右**：`.mes` 是否 flex 本地无法核实，索性自己写死 `display:flex + row-reverse`（Claude Web official-layout 同款）；气泡底色只留 `.mes_block`，头像不再陷进气泡里；`row-reverse` 万一失效，头像只是留在左边，不重叠、不裁剪。
+- **T3 收起态开面板不出屏**：侧栏的 transform 会让 holder 成为 fixed 面板的包含块，收起态开面板时 left 按 holder 坐标补偿，不再出屏。
+- **T4 手机侧栏浮层核查通过，无改动**：只在抽屉栏模式出现，iPad 是否抽屉栏模式仍需真机确认。
+- **T6 发送钮颜色设置**：扩展设置里可切陶土 / 黑色，`--muse-send` token + `data-muse-send` 开关，切换即时生效、刷新后保持（TT 原生 store + localStorage），斜杠命令 `/muse-theme send black|terracotta` 也可用。
+- **审计（T5+T7）**：规则里 `!important` 0、`transition: all` 0、过渡只含 transform/opacity/background/border-color；5 处 `display:none` 逐条有据（宿主抽屉栏模式藏 holder、搜索过滤、手机展开钮防重叠、移动端浮层默认态），没有一条藏功能面板；JSON / JS 校验通过，CSS 括号 233/233 平衡。
+
+## v1.2.1 审计补丁（自动审计自动改）
+
+按 code-review（97 万安装）、frontend-design（120 万安装）、mobile-native（iOS 原生感）三套规则审计 v1.2.0，修掉的问题：
+
+- **C1 桌面第二列面板被裁**：侧栏 holder 的 `will-change: transform` 会让它变成 fixed 面板的包含块，面板被定位到侧栏内部并被 `overflow-x: hidden` 裁掉、看不见。已去掉 holder 的 will-change；收起侧栏前先关掉所有打开的面板（收起态的 transform 同样会形成包含块）。
+- **C2 消息滚动时反复淡入**：虚拟化反复挂载 `.mes` 节点，重挂载会重播动画。改成 WeakSet 记见过的节点 + 动画跑完（animationend）摘掉 `.muse-animated`，观察器改成 `subtree: true`（有界虚拟化下 `#chat` 的直接子元素是楼层/spacer，不是 `.mes`）。
+- **C3 iOS 点输入框页面缩放**：粗指针设备上输入框字号提到 16px（发送框、侧栏搜索、所有 `.text_pole`），绝不禁缩放。
+- **C4 悬停在触屏上粘住**：全部 13 组 `:hover` 规则包进 `@media (hover: hover) and (pointer: fine)`；`:focus-within` 显示操作钮不 gate，键盘用户也需要。
+- **C5 JS 里的 SmartTheme 还是 v1.0 旧值**：同步成 CSS token（浅色墨 `#121212`、纸 `#f8f8f6`，深色 `#f8f8f6`、夜 `#1f1f1e`，用户/机器人气泡色也补上）；另加 `theme-color` meta 跟随主题走。
+- **C6 去掉 UA 嗅探**：iOS 判断改成 `(pointer: coarse)` 能力查询，iPad 伪装 Mac 也不怕。
+- **C7 搜索回车会关抽屉**：先看角色抽屉是不是开着，只在没开时才点开关。
+- **C8 iPad 抽屉栏模式没侧栏**：浮层侧栏不再限 ≤700px，抽屉栏模式在任何宽度都能出现（该模式只在 iOS 上出现，`html[data-tt-drawer-bar]` 本身就是开关）。
+- **C9 图标钮 32px 不够 44px**：发送钮、切换钮、选项钮、收起/关闭钮、输入框两侧图标用透明内边距补到 44px 点击区，视觉保持 32/36px，布局不动；发送钮去了阴影（阴影按 44px 框画会 halo）。
+- **C10 控件文字不可选**：`user-select: none` + `-webkit-touch-callout: none` 只给按钮/开关/导航，正文不加（用户要复制内容）。
+- **C11 根部禁橡皮筋/下拉刷新**：`html, body { overscroll-behavior: none }`，内层容器仍 `contain`、各自回弹。
+- **C12/C13/C14**：手机侧栏克隆图标时去掉重复 id；抽屉标签观察器改成 `subtree: true`；`watchSystemTheme` 格式修正。
+- **C15 正文 15px 不改**：低于 16px 基线是有意的 Muse 选择，确认是偏差而非错误。
+- **mobile-native 额外**：按钮按压反馈从 180ms 改到 150ms（规范是 100–160ms）；`theme-color` meta 跟随主题走（状态栏颜色与页面顶部一致）；`viewport-fit=cover` 那类 meta 是宿主的，扩展不动。
 
 ## v1.2.0 改了什么
 
 - **Muse 式侧栏**：宿主的 `#top-settings-holder` 本来就是左侧栏容器（Claude Web 也是拿它当侧栏的），从图标条加宽成 280px；品牌 + 搜索 + 新对话 + 分组导航 + 底部用户/设置；面板以第二列（360px）在侧栏右侧打开；收起留 56px 图标条，状态会记住。
 - **顶栏极简**：56px 高、暖纸底、发丝线下边框，图标变淡；输入框和聊天列同宽居中（768px）。
 - **对比度修到 4.5:1 以上**：浅色次要文字 `#6b6963`（5.16:1）、时间 `#6f6e68`（4.81:1）；链接改用深陶土 `#b4552f`（4.61:1，原陶土作文字只有 2.94:1）；发送钮白字在陶土上 3.12:1——那是图标，按图形 3:1 计，通过。
-- **动画全部只动 transform / opacity**：侧栏开合 300ms 平移、面板滑入 300ms、消息入场 350ms 一次淡入上浮、悬停 150ms 淡变、按钮按压 180ms；`transition: all` 和 width/height/margin/padding/top/left 过渡全部清掉，box-shadow 不做动画；不做大面积交错；`will-change` 只给侧栏、打开中的面板、新消息三个地方。
+- **动画全部只动 transform / opacity**：侧栏开合 300ms 平移、面板滑入 300ms、消息入场 350ms 一次淡入上浮、悬停 150ms 淡变、按钮按压 150ms（mobile-native：按压反馈 100–160ms）；`transition: all` 和 width/height/margin/padding/top/left 过渡全部清掉，box-shadow 不做动画；不做大面积交错；`will-change` 只给打开中的面板、新消息两个地方（v1.2.1：侧栏 holder 不能加，会裁掉 fixed 面板）。
 - **无障碍**：触摸目标 ≥44px、`:focus-visible` 处处可见、图标按钮都有 aria-label、不用 emoji 当图标、横向不溢出、flex 子元素 `min-width: 0`、长文本截断/断词。
 
 ## v1.1.0 打磨了什么
@@ -124,10 +155,12 @@
 
 ## 版本规则
 
-每出一个版本都自动审计、自动纠错改正，不用等用户催：按 ui-ux-pro-max、web-design-guidelines、hallmark 的检查表自审（token、对比度、44px、焦点可见、只动 transform/opacity、减弱动态、横向不溢出、功能面板不 `display:none`），列出违规、同一版里改掉、重新校验（JSON、JS、CSS 括号、过渡属性白名单）后才算完成。
+每出一个版本都自动审计、自动纠错改正，不用等用户催：按 ui-ux-pro-max、web-design-guidelines、hallmark、code-review、frontend-design、mobile-native 的检查表自审（token、对比度、44px、焦点可见、只动 transform/opacity、减弱动态、横向不溢出、功能面板不 `display:none`、悬停只给能悬停的设备、输入框 16px、不 UA 嗅探），列出违规、同一版里改掉、重新校验（JSON、JS、CSS 括号、过渡属性白名单）后才算完成。
 
 ## 版本
 
+- v1.3.0：顶栏让位修复、用户头像放右、收起态面板定位修复、手机侧栏核查通过、发送钮陶土/黑色设置、双轴审计通过。
+- v1.2.1：审计补丁 —— 第二列面板不被裁、悬停只给能悬停的设备、iOS 输入框 16px、iPad 抽屉栏有浮层侧栏、44px 触摸目标、去 UA 嗅探、SmartTheme 同步、消息不再滚动重播。
 - v1.2.0：Muse 式侧栏（280px，品牌/搜索/新对话/分组导航/底部用户设置，面板第二列打开，收起留 56px 图标条）+ 顶栏极简 + 对比度修到 4.5:1 + 动画只动 transform/opacity + 无障碍检查表。
 - v1.1.0：TT 原生打磨 —— Claude 官方配色、输入框结构修正、扁平化、字体缩放跟随、头像/思考块/弹窗/抽屉/iOS 输入框修复、动画只给新消息。
 - v1.0.0：首版，Muse 浅色/深色主题 + 动画 + 设置面板。
