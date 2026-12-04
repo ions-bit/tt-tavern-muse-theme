@@ -1,0 +1,365 @@
+/* ==========================================================================
+   Muse Theme for TT Tavern — style.css
+   TauriTavern / TT 酒馆 / SillyTavern 扩展主题
+   仿 Muse：暖白底、干净无底色的 AI 消息、浅灰圆角用户气泡、
+   圆形头像、黑色圆形发送钮、柔和阴影、轻快动画。
+   由 index.js 通过 <html data-muse-theme="light|dark"
+   data-muse-animations="on|off"> 和 --muse-bubble-radius 控制。
+   无需 IPA、无需越狱，扩展加载即生效。
+   ========================================================================== */
+
+/* ---------- tokens: light (default) ---------- */
+:root,
+:root[data-muse-theme="light"] {
+  --muse-bg: #fafaf8;
+  --muse-bg-soft: #f3f3f0;
+  --muse-surface: #ffffff;
+  --muse-surface-2: #f6f6f3;
+  --muse-text: #1e1e1c;
+  --muse-text-soft: #6b6b66;
+  --muse-text-faint: #9a9a94;
+  --muse-border: rgba(0, 0, 0, 0.08);
+  --muse-border-strong: rgba(0, 0, 0, 0.16);
+  --muse-accent: #1e1e1c;
+  --muse-accent-soft: #e8e8e3;
+  --muse-user-bg: #ececea;
+  --muse-ai-bg: transparent;
+  --muse-shadow: 0 1px 2px rgba(0, 0, 0, 0.06), 0 8px 24px rgba(0, 0, 0, 0.06);
+  --muse-shadow-lg: 0 2px 6px rgba(0, 0, 0, 0.08), 0 16px 40px rgba(0, 0, 0, 0.1);
+  --muse-bubble-radius: 18px;
+  --muse-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --muse-duration: 0.35s;
+}
+
+/* ---------- tokens: dark ---------- */
+:root[data-muse-theme="dark"] {
+  --muse-bg: #1c1c1a;
+  --muse-bg-soft: #262624;
+  --muse-surface: #2a2a28;
+  --muse-surface-2: #232321;
+  --muse-text: #f2f2ee;
+  --muse-text-soft: #a8a8a0;
+  --muse-text-faint: #7a7a72;
+  --muse-border: rgba(255, 255, 255, 0.1);
+  --muse-border-strong: rgba(255, 255, 255, 0.22);
+  --muse-accent: #f2f2ee;
+  --muse-accent-soft: #3a3a37;
+  --muse-user-bg: #343432;
+  --muse-ai-bg: transparent;
+  --muse-shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 8px 24px rgba(0, 0, 0, 0.3);
+  --muse-shadow-lg: 0 2px 6px rgba(0, 0, 0, 0.4), 0 16px 40px rgba(0, 0, 0, 0.45);
+}
+
+/* ---------- tokens: auto (no JS yet — follow OS) ---------- */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-muse-theme]) {
+    --muse-bg: #1c1c1a;
+    --muse-bg-soft: #262624;
+    --muse-surface: #2a2a28;
+    --muse-surface-2: #232321;
+    --muse-text: #f2f2ee;
+    --muse-text-soft: #a8a8a0;
+    --muse-text-faint: #7a7a72;
+    --muse-border: rgba(255, 255, 255, 0.1);
+    --muse-border-strong: rgba(255, 255, 255, 0.22);
+    --muse-accent: #f2f2ee;
+    --muse-accent-soft: #3a3a37;
+    --muse-user-bg: #343432;
+    --muse-shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 8px 24px rgba(0, 0, 0, 0.3);
+    --muse-shadow-lg: 0 2px 6px rgba(0, 0, 0, 0.4), 0 16px 40px rgba(0, 0, 0, 0.45);
+  }
+}
+
+/* ---------- base: background + font ---------- */
+body,
+#sheld,
+#chat,
+#chat .mes,
+#send_form {
+  background-color: var(--muse-bg);
+  color: var(--muse-text);
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "SF Pro Text",
+    "Segoe UI", "Microsoft YaHei", sans-serif;
+}
+
+/* Panels / drawers keep the same warm surface */
+#left-nav-panel,
+#right-nav-panel,
+.drawer,
+#character-panel,
+#world-info-panel,
+#advanced-formatting,
+#user-settings-block,
+#extensions_settings,
+.mes_block {
+  background-color: var(--muse-bg);
+  color: var(--muse-text);
+  border-color: var(--muse-border);
+}
+
+/* ---------- messages ---------- */
+.mes {
+  border: none;
+  border-radius: var(--muse-bubble-radius);
+  box-shadow: none;
+  line-height: 1.65;
+}
+
+/* New message: fade + rise (also re-triggered by .muse-animated) */
+.mes,
+.mes.muse-animated {
+  animation: museFadeUp var(--muse-duration) var(--muse-ease) both;
+}
+@keyframes museFadeUp {
+  from { opacity: 0; transform: translateY(8px) scale(0.995); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+/* User message: light grey rounded bubble */
+.mes[is_user="true"],
+.mes.user_mes,
+.mes.user,
+.mes[is_user="true"] .mes_block {
+  background: var(--muse-user-bg);
+  border-radius: var(--muse-bubble-radius);
+}
+
+/* AI message: clean, no background — like Muse */
+.mes[is_user="false"],
+.mes.bot_mes,
+.mes.bot,
+.mes[is_user="false"] .mes_block {
+  background: var(--muse-ai-bg);
+  box-shadow: none;
+}
+
+/* Message text colours */
+.mes_text,
+.mes .mes_text {
+  color: var(--muse-text);
+}
+.mes .mes_text em,
+.mes .mes_text i {
+  color: var(--muse-text-soft);
+}
+.mes .mes_text blockquote {
+  border-left: 3px solid var(--muse-accent-soft);
+  color: var(--muse-text-soft);
+  margin: 0.5em 0;
+  padding-left: 0.75em;
+}
+.mes .mes_text code {
+  background: var(--muse-bg-soft);
+  border-radius: 6px;
+  padding: 0.1em 0.35em;
+  font-size: 0.92em;
+}
+.mes .mes_text pre {
+  background: var(--muse-surface-2);
+  border: 1px solid var(--muse-border);
+  border-radius: 12px;
+  padding: 0.75em 1em;
+}
+.mes .mes_text pre code {
+  background: transparent;
+  padding: 0;
+}
+
+/* Timestamps / names: faint, small */
+.mes .mes_info,
+.mes .timestamp,
+.mes .name {
+  color: var(--muse-text-faint);
+  font-size: 0.82em;
+}
+
+/* ---------- avatars: circular, pop-in ---------- */
+.mes .avatar,
+.avatar,
+.avatar img,
+.mes .avatar img {
+  border-radius: 50%;
+  border: none;
+  box-shadow: var(--muse-shadow);
+  animation: musePop 0.3s var(--muse-ease) both;
+}
+@keyframes musePop {
+  from { opacity: 0; transform: scale(0.85); }
+  to   { opacity: 1; transform: scale(1); }
+}
+
+/* ---------- input: big rounded capsule ---------- */
+#send_textarea,
+#send_form textarea,
+textarea#send_textarea,
+#send_form .text_pole {
+  border-radius: 24px;
+  border: 1px solid var(--muse-border);
+  background: var(--muse-surface);
+  color: var(--muse-text);
+  box-shadow: var(--muse-shadow);
+  transition: border-color 0.2s var(--muse-ease),
+    box-shadow 0.25s var(--muse-ease),
+    transform 0.25s var(--muse-ease);
+}
+#send_textarea:focus,
+#send_form textarea:focus {
+  border-color: var(--muse-border-strong);
+  box-shadow: var(--muse-shadow-lg);
+  transform: translateY(-1px);
+  outline: none;
+}
+#send_textarea::placeholder {
+  color: var(--muse-text-faint);
+}
+
+/* ---------- buttons: pill, hover scale, press shrink ---------- */
+button,
+.menu_button,
+.send_btn,
+#send_but,
+#options_button,
+input[type="button"],
+input[type="submit"] {
+  border-radius: 999px;
+  transition: transform 0.18s var(--muse-ease),
+    background 0.2s var(--muse-ease),
+    opacity 0.2s var(--muse-ease),
+    box-shadow 0.2s var(--muse-ease);
+}
+button:hover,
+.menu_button:hover {
+  transform: scale(1.04);
+}
+button:active,
+.menu_button:active {
+  transform: scale(0.96);
+}
+
+/* Send button: solid black (light) / white (dark) round button */
+#send_but {
+  background: var(--muse-accent);
+  color: var(--muse-bg);
+  border: none;
+  box-shadow: var(--muse-shadow);
+}
+#send_but:hover {
+  opacity: 0.92;
+}
+
+/* Icon buttons in the message bar */
+#send_form .menu_button,
+#chat .menu_button {
+  background: transparent;
+  color: var(--muse-text-soft);
+  border: none;
+  box-shadow: none;
+}
+#send_form .menu_button:hover {
+  color: var(--muse-text);
+  background: var(--muse-accent-soft);
+}
+
+/* ---------- panels / drawers: slide in ---------- */
+#left-nav-panel,
+#right-nav-panel,
+.drawer,
+.inline-drawer-content {
+  animation: museSlideIn 0.3s var(--muse-ease) both;
+}
+@keyframes museSlideIn {
+  from { opacity: 0; transform: translateX(-8px); }
+  to   { opacity: 1; transform: translateX(0); }
+}
+
+/* Drawer headers / toggles */
+.inline-drawer-header {
+  border-radius: 12px;
+  transition: background 0.2s var(--muse-ease);
+}
+.inline-drawer-header:hover {
+  background: var(--muse-bg-soft);
+}
+
+/* ---------- typing indicator: three bouncing dots ---------- */
+.typing-indicator span,
+.mes_typing span,
+.mes .typing-indicator span {
+  display: inline-block;
+  animation: museDots 1.2s infinite ease-in-out;
+}
+.typing-indicator span:nth-child(2),
+.mes_typing span:nth-child(2) { animation-delay: 0.15s; }
+.typing-indicator span:nth-child(3),
+.mes_typing span:nth-child(3) { animation-delay: 0.3s; }
+@keyframes museDots {
+  0%, 60%, 100% { transform: translateY(0); opacity: 0.4; }
+  30%           { transform: translateY(-4px); opacity: 1; }
+}
+
+/* ---------- selects / inputs in settings ---------- */
+select.text_pole,
+input.text_pole,
+textarea.text_pole {
+  background: var(--muse-surface);
+  color: var(--muse-text);
+  border: 1px solid var(--muse-border);
+  border-radius: 12px;
+}
+select.text_pole:focus,
+input.text_pole:focus {
+  border-color: var(--muse-border-strong);
+  outline: none;
+}
+
+/* ---------- our settings panel ---------- */
+.muse-theme-settings .muse-theme-note {
+  color: var(--muse-text-soft);
+  font-size: 0.9em;
+  margin: 0.25em 0 0.75em;
+}
+.muse-theme-settings .muse-theme-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 0;
+  border-top: 1px solid var(--muse-border);
+}
+.muse-theme-settings .muse-theme-row span {
+  color: var(--muse-text);
+}
+.muse-theme-settings input[type="range"] {
+  accent-color: var(--muse-accent);
+}
+
+/* ---------- scrollbars: thin, faint ---------- */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(128, 128, 128, 0.35);
+  border-radius: 999px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* ---------- animations off ---------- */
+:root[data-muse-animations="off"] *,
+:root[data-muse-animations="off"] *::before,
+:root[data-muse-animations="off"] *::after {
+  animation: none;
+  transition: none;
+}
+
+/* ---------- reduced motion: respect the OS ---------- */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none;
+    transition: none;
+  }
+}
