@@ -1,136 +1,137 @@
 /**
- * Muse Theme for TT Tavern — index.js · v2.0.0
- * Meta Muse iOS app visual style for TauriTavern 2.5.1. Pure JS, no build.
+ * ChatGPT Theme for TT Tavern — index.js · v3.0.0
+ * ChatGPT official website light mode for TauriTavern 2.5.1. Pure JS, no build.
  *
- * What it does: builds the Muse sidebar + floating pill tab bar, proxies
- * native drawer toggles (never removes or hides a TT function entry),
- * restyles the native send/stop buttons, animates only brand-new messages
- * once (seen-set keyed by .mes[mesid]), measures the real top-bar and
- * composer heights instead of hard-coding them, hides the tab bar while
- * the keyboard is open, and provides the 3 settings + /muse-theme command.
+ * What it does: builds the ChatGPT sidebar (260px, desktop/iPad persistent,
+ * phone overlay), proxies native drawer toggles (never removes or hides a TT
+ * function entry), restyles the native send/stop buttons, animates only
+ * brand-new messages once (seen-set keyed by .mes[mesid]), measures the real
+ * top-bar and composer heights instead of hard-coding them, guards the iOS
+ * keyboard with visualViewport, and provides the 3 settings + /gpt-theme
+ * command. The bottom pill tab bar from v2 is DELETED (D1) — no code for it
+ * remains in this file.
  *
- * Defensive by design: every unverified node is feature-detected. A missing
- * node logs a warning and uses its fallback; nothing here throws on a
- * missing host element. No UA sniffing, no dark theme, no microphone icon.
+ * Engineering sources (structure only, never look): claude-web-ref
+ * official-layout.js (nativeToggle reverse lookup, openDrawerById),
+ * official-drawers.js (panel id table), ios-composer-focus.js,
+ * ios-keyboard-scroll.js, index.js (APP_READY boot, generation signals).
+ * Visual sources: chatgpt.com light mode + design/03-tokens-v3.md.
+ *
+ * Red lines: no host-file changes, no network, no data collection, no
+ * payment code, no UA sniffing, no guessed selectors (UNVERIFIED nodes are
+ * reached only by the verified reverse lookup, or left native).
  */
 (function () {
   'use strict';
 
-  var LOG = '[Muse Theme]';
-  var EXT_NAME = 'muse-theme';
+  var LOG = '[ChatGPT Theme]';
+  var VERSION = '3.0.0';
   var STORE_TABLE = 'main';
-  var STORE_KEY = 'muse-theme-settings';
-  var LS_KEY = 'muse-theme-settings-v2';
-  var SEEN_CAP = 1000;
-  var BATCH_SKIP = 3;
-  var MESSAGE_ANIM_MS = 280;
+  var STORE_KEY = 'gpt-theme-settings';
+  var LS_KEY = 'gpt-theme-settings-v3';
 
-  var DEFAULTS = {
-    animations: true,
-    bubbleRadius: 20,
-    tabBar: true,
+  var DEFAULTS = { animations: true, bubbleRadius: 24, sidebar: true };
+  var settings = { animations: true, bubbleRadius: 24, sidebar: true };
+
+  /* Core tokens (design/03-tokens-v3.md §1.1). Written inline on <body> at
+     boot (D2 layer 1) so they win over any host theme JSON without a theme
+     import — v2 lesson F1: write variables to <body>, never <html>. */
+  var TOKENS = {
+    '--gpt-page': '#FFFFFF',
+    '--gpt-sidebar': '#F9F9F9',
+    '--gpt-sidebar-hover': '#EFEFEF',
+    '--gpt-bubble-user': '#F4F4F4',
+    '--gpt-text': '#0D0D0D',
+    '--gpt-text-2': '#5D5D5D',
+    '--gpt-text-3': '#8F8F8F',
+    '--gpt-hairline': 'rgba(0, 0, 0, 0.10)',
+    '--gpt-send': '#000000',
+    '--gpt-code': '#ECECEC',
+    '--gpt-radius-bubble': '24px',
+    '--gpt-radius-card': '16px',
+    '--gpt-radius-pill': '999px',
+    '--gpt-radius-btn': '8px',
+    '--gpt-maxw-chat': '768px',
+    '--gpt-sidebar-w': '260px'
   };
 
-  var settings = {
-    animations: DEFAULTS.animations,
-    bubbleRadius: DEFAULTS.bubbleRadius,
-    tabBar: DEFAULTS.tabBar,
+  /* Drawer targets. wrapperId is listed only where statically verified
+     (probe §1.3); panelId is verified for all nine content panels (§1.2).
+     wrapperId null means: reverse-lookup via panel.closest('.drawer')
+     (official-layout.js:74 nativeToggle). Never a guessed id. */
+  var DRAWERS = {
+    presets: { panelId: 'left-nav-panel', wrapperId: null, label: '预设' },
+    api: { panelId: 'rm_api_block', wrapperId: null, label: 'API 连接' },
+    formatting: { panelId: 'AdvancedFormatting', wrapperId: 'advanced-formatting-button', label: '格式化' },
+    world: { panelId: 'WorldInfo', wrapperId: null, label: '世界书' },
+    backgrounds: { panelId: 'Backgrounds', wrapperId: 'backgrounds-button', label: '背景' },
+    extensions: { panelId: 'rm_extensions_block', wrapperId: 'extensions-settings-button', label: '扩展' },
+    characters: { panelId: 'right-nav-panel', wrapperId: 'rightNavHolder', label: '角色' },
+    personas: { panelId: 'PersonaManagement', wrapperId: 'persona-management-button', label: '用户角色' },
+    settings: { panelId: 'user-settings-block', wrapperId: 'user-settings-button', label: '设置' }
   };
 
-  var booted = false;
-  var retryTimer = null;
-  var composerListenersBound = false;
-  var seenMesIds = new Set();
-  var seenOrder = [];
-  var chatObserver = null;
-  var drawerObserver = null;
-  var panelAnimated = null;
-  var lastOpenedPanelId = null;
-  var prevOpenPanelIds = [];
-  var stopObserver = null;
-  var composerObserver = null;
-  var topbarObserver = null;
-  var toastTimer = null;
-  var sidebarOpenPhone = false;
-  var lastFocusBeforeSettings = null;
+  /* Minimal stroke icons, drawn here (24px viewBox, stroke currentColor).
+     The theme reuses TT's native icons everywhere else and only draws its
+     own chrome (sidebar / hamburger / settings). */
+  var ICONS = {
+    plus: '<path d="M12 5v14M5 12h14"/>',
+    chat: '<path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/>',
+    sliders: '<path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/>',
+    plug: '<path d="M9 7V3M15 7V3M7 7h10v4a5 5 0 0 1-10 0V7zM12 16v5"/>',
+    text: '<path d="M4 7V5h16v2M12 5v14M9 19h6"/>',
+    book: '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20M4 19.5A2.5 2.5 0 0 0 6.5 22H20V2H6.5A2.5 2.5 0 0 0 4 4.5v15z"/>',
+    image: '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/>',
+    puzzle: '<path d="M19 11V5a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h5M14 3v5a2 2 0 0 0 2 2h5M19 21v-4M15 17h4"/>',
+    users: '<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>',
+    user: '<path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
+    gear: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>',
+    menu: '<path d="M3 6h18M3 12h18M3 18h18"/>',
+    sun: '<circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.2 4.2l1.4 1.4M18.4 18.4l1.4 1.4M1 12h2M21 12h2M4.2 19.8l1.4-1.4M18.4 5.6l1.4-1.4"/>',
+    search: '<circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/>'
+  };
 
   /* ------------------------------------------------------------------ */
-  /* Small utilities                                                     */
+  /* Small utilities                                                    */
   /* ------------------------------------------------------------------ */
 
   function $(sel, root) {
-    try {
-      return (root || document).querySelector(sel);
-    } catch (e) {
-      return null;
-    }
-  }
-
-  function $$(sel, root) {
-    try {
-      return Array.prototype.slice.call((root || document).querySelectorAll(sel));
-    } catch (e) {
-      return [];
-    }
-  }
-
-  function logWarn(msg) {
-    if (typeof console !== 'undefined' && console.warn) {
-      console.warn(LOG + ' ' + msg);
-    }
+    return (root || document).querySelector(sel);
   }
 
   function logInfo(msg) {
-    if (typeof console !== 'undefined' && console.info) {
-      console.info(LOG + ' ' + msg);
-    }
+    try { console.log(LOG + ' ' + msg); } catch (e) { /* logging is best-effort */ }
   }
 
-  /* F1: JS-written variables live on <body>, not <html>. The token
-     defaults are declared on `html body`, and a specified value on body
-     beats a value inherited from <html> — writing to documentElement
-     silently did nothing. */
-  function cssVarRoot() {
-    return document.body || document.documentElement;
+  function logWarn(msg) {
+    try { console.warn(LOG + ' ' + msg); } catch (e) { /* logging is best-effort */ }
   }
 
   function clampInt(value, min, max, fallback) {
     var n = parseInt(value, 10);
-    if (isNaN(n)) return fallback;
-    return Math.min(max, Math.max(min, n));
+    if (!isFinite(n)) return fallback;
+    return Math.max(min, Math.min(max, n));
   }
 
+  function svgIcon(path, size) {
+    return '<svg width="' + size + '" height="' + size + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + path + '</svg>';
+  }
+
+  /* Breakpoint matches the CSS media queries (<=700px phone, >=701px sidebar).
+     Width only — no UA sniffing. */
   function isPhoneWidth() {
-    return window.matchMedia('(max-width: 700px)').matches;
+    return window.innerWidth <= 700;
   }
 
-  function svgIcon(paths, size) {
-    var s = size || 24;
-    return '<svg width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="none" ' +
-      'stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ' +
-      'aria-hidden="true" focusable="false">' + paths + '</svg>';
+  function getContext() {
+    try {
+      return window.SillyTavern && typeof window.SillyTavern.getContext === 'function'
+        ? window.SillyTavern.getContext()
+        : null;
+    } catch (e) {
+      return null;
+    }
   }
-
-  var ICONS = {
-    chat: '<path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/>',
-    news: '<path d="M4 22h16M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1z"/><path d="M8 7h8M8 11h8M8 15h5"/>',
-    bulb: '<path d="M9 18h6M10 22h4"/><path d="M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.4 1 2.3h6c0-.9.4-1.8 1-2.3A7 7 0 0 0 12 2z"/>',
-    checkSquare: '<rect x="3" y="3" width="18" height="18" rx="4"/><path d="M9 12l2 2 4-4"/>',
-    grid: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/>',
-    users: '<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>',
-    sliders: '<path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3"/><path d="M1 14h6M9 8h6M17 16h6"/>',
-    plug: '<path d="M9 2v6M15 2v6M7 8h10v4a5 5 0 0 1-10 0V8zM12 17v5"/>',
-    book: '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>',
-    text: '<path d="M4 7V5h16v2M9 20h6M12 5v15"/>',
-    image: '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/>',
-    puzzle: '<path d="M14 7h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2h-3a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2z"/><path d="M10 7H7a2 2 0 0 0-2 2v3a2 2 0 0 0 2 2h3M7 7V5a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v2"/>',
-    user: '<path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
-    gear: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>',
-    sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>',
-    plus: '<path d="M12 5v14M5 12h14"/>',
-    menu: '<path d="M3 6h18M3 12h18M3 18h18"/>',
-    close: '<path d="M18 6L6 18M6 6l12 12"/>',
-  };
 
   /* ------------------------------------------------------------------ */
   /* Settings: TT extension store (main copy) + localStorage (backup)   */
@@ -169,7 +170,7 @@
     var out = {
       animations: DEFAULTS.animations,
       bubbleRadius: DEFAULTS.bubbleRadius,
-      tabBar: DEFAULTS.tabBar,
+      sidebar: DEFAULTS.sidebar
     };
     if (!raw || typeof raw !== 'object') return out;
     if (typeof raw.animations === 'boolean') out.animations = raw.animations;
@@ -179,7 +180,7 @@
       var n = clampInt(raw.bubbleRadius, 16, 24, DEFAULTS.bubbleRadius);
       if (n === 16 || n === 20 || n === 24) out.bubbleRadius = n;
     }
-    if (typeof raw.tabBar === 'boolean') out.tabBar = raw.tabBar;
+    if (typeof raw.sidebar === 'boolean') out.sidebar = raw.sidebar;
     return out;
   }
 
@@ -262,182 +263,37 @@
   }
 
   function applySettings() {
-    var root = cssVarRoot();
-    if (!root) return;
-    root.style.setProperty('--muse-bubble-radius', settings.bubbleRadius + 'px');
+    var body = document.body;
+    if (!body) return;
+    /* D2 layer 1: variables on <body> (inline style wins over host theme). */
+    var key;
+    for (key in TOKENS) {
+      if (Object.prototype.hasOwnProperty.call(TOKENS, key)) {
+        body.style.setProperty(key, TOKENS[key]);
+      }
+    }
+    body.style.setProperty('--gpt-bubble-radius', settings.bubbleRadius + 'px');
     if (settings.animations) {
-      document.body.classList.remove('muse-no-motion');
+      body.classList.remove('gpt-no-motion');
     } else {
-      document.body.classList.add('muse-no-motion');
+      body.classList.add('gpt-no-motion');
     }
-    if (settings.tabBar) {
-      document.body.classList.remove('muse-hide-tabbar');
+    if (settings.sidebar) {
+      body.classList.remove('gpt-sidebar-hidden');
     } else {
-      document.body.classList.add('muse-hide-tabbar');
+      body.classList.add('gpt-sidebar-hidden');
+      closeSidebarPhone();
     }
   }
 
   /* ------------------------------------------------------------------ */
-  /* Toast (M15)                                                         */
+  /* Sidebar + hamburger + scrim (C1)                                   */
   /* ------------------------------------------------------------------ */
 
-  function showToast(text) {
-    var toast = $('#muse-toast');
-    if (!toast) return;
-    toast.textContent = text;
-    toast.classList.add('muse-show');
-    if (toastTimer) clearTimeout(toastTimer);
-    toastTimer = setTimeout(function () {
-      toast.classList.remove('muse-show');
-    }, 2500);
-  }
-
-  /* ------------------------------------------------------------------ */
-  /* Drawer proxying — verified mechanism: click                          */
-  /* #{wrapper-id} > .drawer-toggle (official-layout.js:2244). For       */
-  /* presets / API / world info the wrapper id is UNVERIFIED, so use    */
-  /* the reverse lookup from the verified content-panel id.              */
-  /* NEVER remove, hide, or break any TT function entry.                 */
-  /* ------------------------------------------------------------------ */
-
-  function clickNativeToggle(toggle) {
-    if (!toggle) return false;
-    try {
-      toggle.click();
-      return true;
-    } catch (e) {
-      return false;
-    }
-  }
-
-  function openDrawerByWrapperId(wrapperId) {
-    var toggle = $('#' + wrapperId + ' > .drawer-toggle');
-    if (!toggle) {
-      logWarn('drawer toggle not found for wrapper #' + wrapperId);
-      return false;
-    }
-    return clickNativeToggle(toggle);
-  }
-
-  function openDrawerByPanelId(panelId) {
-    var panel = document.getElementById(panelId);
-    if (!panel) {
-      logWarn('drawer content panel not found: #' + panelId);
-      return false;
-    }
-    var drawer = null;
-    try {
-      drawer = panel.closest('.drawer');
-    } catch (e) {
-      drawer = null;
-    }
-    if (!drawer) {
-      logWarn('no .drawer ancestor for panel #' + panelId);
-      return false;
-    }
-    var toggle = null;
-    try {
-      toggle = drawer.querySelector(':scope > .drawer-toggle');
-    } catch (e) {
-      toggle = null;
-    }
-    if (!toggle) {
-      logWarn('no .drawer-toggle for panel #' + panelId);
-      return false;
-    }
-    return clickNativeToggle(toggle);
-  }
-
-  function openDrawer(panelId, wrapperId) {
-    /* If the drawer is already open, a toggle click would CLOSE it — so
-       check first and do nothing when it is already open. */
-    if (isPanelOpen(panelId)) return true;
-    if (wrapperId) {
-      if (openDrawerByWrapperId(wrapperId)) return true;
-      /* Wrapper id failed (unverified or renamed): fall back to reverse
-         lookup from the content panel id. */
-      return openDrawerByPanelId(panelId);
-    }
-    return openDrawerByPanelId(panelId);
-  }
-
-  function isPanelOpen(panelId) {
-    var panel = document.getElementById(panelId);
-    return !!panel && panel.classList.contains('openDrawer');
-  }
-
-  function openDrawerPanels() {
-    return $$('#top-settings-holder > .drawer > .drawer-content.openDrawer');
-  }
-
-  function closeAllDrawers() {
-    var closed = false;
-    var clicked = {};
-    for (var guard = 0; guard < 10; guard++) {
-      var open = openDrawerPanels();
-      if (!open.length) break;
-      var panel = open[0];
-      if (clicked[panel.id]) break;
-      /* Re-check right before the click: closing one panel may have
-         auto-closed another (single-drawer host), and clicking its
-         toggle then would re-open it. */
-      if (!panel.classList.contains('openDrawer')) break;
-      var drawer = null;
-      try {
-        drawer = panel.closest('.drawer');
-      } catch (e) {
-        drawer = null;
-      }
-      if (!drawer) break;
-      var toggle = null;
-      try {
-        toggle = drawer.querySelector(':scope > .drawer-toggle');
-      } catch (e) {
-        toggle = null;
-      }
-      if (!toggle) break;
-      clicked[panel.id] = true;
-      clickNativeToggle(toggle);
-      closed = true;
-    }
-    return closed;
-  }
-
-  /* Drawer targets. wrapperId is listed only where statically verified;
-     panelId is verified for all nine content panels (probe §1.2). */
-  var DRAWERS = {
-    presets: { panelId: 'left-nav-panel', wrapperId: null, label: '预设' },
-    api: { panelId: 'rm_api_block', wrapperId: null, label: 'API 连接' },
-    formatting: { panelId: 'AdvancedFormatting', wrapperId: 'advanced-formatting-button', label: '格式化' },
-    world: { panelId: 'WorldInfo', wrapperId: null, label: '世界书' },
-    backgrounds: { panelId: 'Backgrounds', wrapperId: 'backgrounds-button', label: '背景' },
-    extensions: { panelId: 'rm_extensions_block', wrapperId: 'extensions-settings-button', label: '扩展' },
-    characters: { panelId: 'right-nav-panel', wrapperId: 'rightNavHolder', label: '角色' },
-    personas: { panelId: 'PersonaManagement', wrapperId: 'persona-management-button', label: '用户角色' },
-    settings: { panelId: 'user-settings-block', wrapperId: 'user-settings-button', label: '设置' },
-  };
-
-  function goChat() {
-    closeAllDrawers();
-    closeSidebarPhone();
-  }
-
-  function goDrawer(key) {
-    var d = DRAWERS[key];
-    if (!d) return;
-    closeSidebarPhone();
-    openDrawer(d.panelId, d.wrapperId);
-  }
-
-  /* ------------------------------------------------------------------ */
-  /* Sidebar (C1) — JS-built, body-level fixed layer. Content is the    */
-  /* native drawer entries proxied: chat first (close drawers -> chat),  */
-  /* then the official id-table order (official-layout.js:22-26), plus  */
-  /* brand / new chat / bottom row per design 02 §3.1.                  */
-  /* ------------------------------------------------------------------ */
-
+  var sidebarOpenPhone = false;
   var NAV_ITEMS = [
     { key: 'chat', label: '主聊天', icon: 'chat', action: goChat },
+    { key: 'chats', label: '对话列表', icon: 'search', action: function () { goDrawer('characters'); } },
     { key: 'presets', label: '预设', icon: 'sliders', action: function () { goDrawer('presets'); } },
     { key: 'api', label: 'API 连接', icon: 'plug', action: function () { goDrawer('api'); } },
     { key: 'formatting', label: '格式化', icon: 'text', action: function () { goDrawer('formatting'); } },
@@ -447,35 +303,37 @@
     { key: 'characters', label: '角色', icon: 'users', action: function () { goDrawer('characters'); } },
     { key: 'personas', label: '用户角色', icon: 'user', action: function () { goDrawer('personas'); } },
     { key: 'settings', label: '设置', icon: 'gear', action: function () { goDrawer('settings'); } },
-    { key: 'theme-settings', label: 'Muse 主题设置', icon: 'sun', action: openSettingsPanel },
+    { key: 'theme-settings', label: '主题设置', icon: 'sun', action: openSettingsPanel }
   ];
 
   function buildSidebar() {
-    if ($('#muse-sidebar')) return $('#muse-sidebar');
+    if ($('#gpt-sidebar')) return $('#gpt-sidebar');
     var aside = document.createElement('aside');
-    aside.id = 'muse-sidebar';
-    aside.setAttribute('aria-label', 'Muse 侧栏');
+    aside.id = 'gpt-sidebar';
+    aside.setAttribute('aria-label', 'ChatGPT 侧栏');
 
-    var brand = document.createElement('div');
-    brand.className = 'muse-sidebar-brand';
-    brand.textContent = 'Muse';
-    aside.appendChild(brand);
+    var newBtn = document.createElement('button');
+    newBtn.type = 'button';
+    newBtn.className = 'gpt-sidebar-new';
+    newBtn.setAttribute('aria-label', '新对话');
+    newBtn.innerHTML = svgIcon(ICONS.plus, 18) + '<span></span>';
+    newBtn.querySelector('span').textContent = '新对话';
+    newBtn.addEventListener('click', function () {
+      /* No verified standalone new-chat node exists in the static probe,
+         so the new-chat entry opens the characters / chat-list panel,
+         where TT creates new chats. Never a guessed selector. */
+      goDrawer('characters');
+    });
+    aside.appendChild(newBtn);
 
     var nav = document.createElement('nav');
-    nav.className = 'muse-sidebar-nav';
-
-    var groupLabel = document.createElement('div');
-    groupLabel.className = 'muse-sidebar-group-label';
-    groupLabel.textContent = '选项卡';
-    nav.appendChild(groupLabel);
-
+    nav.className = 'gpt-sidebar-nav';
     NAV_ITEMS.forEach(function (item) {
       var btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = 'muse-sidebar-item';
+      btn.className = 'gpt-sidebar-item';
       btn.setAttribute('data-nav-key', item.key);
-      btn.setAttribute('data-label', item.label);
-      btn.innerHTML = svgIcon(ICONS[item.icon] || ICONS.chat, 24) + '<span></span>';
+      btn.innerHTML = svgIcon(ICONS[item.icon] || ICONS.chat, 18) + '<span></span>';
       btn.querySelector('span').textContent = item.label;
       btn.addEventListener('click', function () {
         item.action();
@@ -483,133 +341,135 @@
       });
       nav.appendChild(btn);
     });
-
-    var sep = document.createElement('hr');
-    sep.className = 'muse-sidebar-separator';
-    nav.appendChild(sep);
-
-    var sideLabel = document.createElement('div');
-    sideLabel.className = 'muse-sidebar-group-label';
-    sideLabel.textContent = '旁聊';
-    nav.appendChild(sideLabel);
-    var sideNote = document.createElement('div');
-    sideNote.className = 'muse-sidebar-group-note';
-    sideNote.textContent = '你发起的旁聊会显示在这里';
-    nav.appendChild(sideNote);
-
     aside.appendChild(nav);
 
     var bottom = document.createElement('div');
-    bottom.className = 'muse-sidebar-bottom';
+    bottom.className = 'gpt-sidebar-bottom';
+
+    var userBtn = document.createElement('button');
+    userBtn.type = 'button';
+    userBtn.className = 'gpt-sidebar-user';
+    userBtn.setAttribute('aria-label', '用户');
+    var avatar = document.createElement('span');
+    avatar.className = 'gpt-sidebar-avatar';
+    userBtn.appendChild(avatar);
+    var name = document.createElement('span');
+    name.className = 'gpt-sidebar-name';
+    userBtn.appendChild(name);
+    userBtn.addEventListener('click', function () { goDrawer('personas'); });
+    bottom.appendChild(userBtn);
 
     var gearBtn = document.createElement('button');
     gearBtn.type = 'button';
-    gearBtn.className = 'muse-sidebar-round-btn';
+    gearBtn.className = 'gpt-sidebar-gear';
     gearBtn.setAttribute('aria-label', '设置');
-    gearBtn.innerHTML = svgIcon(ICONS.gear, 24);
+    gearBtn.innerHTML = svgIcon(ICONS.gear, 18);
     gearBtn.addEventListener('click', function () { goDrawer('settings'); });
     bottom.appendChild(gearBtn);
-
-    var searchPill = document.createElement('button');
-    searchPill.type = 'button';
-    searchPill.className = 'muse-sidebar-search-pill';
-    searchPill.textContent = '搜索';
-    searchPill.addEventListener('click', function () {
-      /* D8: search lives only in this bottom row. The pill opens the
-         characters / chat-list panel, where TT's own list search lives. */
-      goDrawer('characters');
-    });
-    bottom.appendChild(searchPill);
-
-    var newBtn = document.createElement('button');
-    newBtn.type = 'button';
-    newBtn.className = 'muse-sidebar-round-btn';
-    newBtn.setAttribute('aria-label', '新建对话');
-    newBtn.title = '新建对话';
-    newBtn.innerHTML = svgIcon(ICONS.plus, 24);
-    newBtn.addEventListener('click', function () {
-      /* No verified standalone new-chat node exists in the static probe,
-         so the new-chat entry opens the characters / chat-list panel,
-         where TT creates new chats. Never a guessed selector. */
-      goDrawer('characters');
-    });
-    bottom.appendChild(newBtn);
 
     aside.appendChild(bottom);
 
     var scrim = document.createElement('div');
-    scrim.id = 'muse-scrim';
+    scrim.id = 'gpt-scrim';
     scrim.setAttribute('aria-hidden', 'true');
     scrim.addEventListener('click', closeSidebarPhone);
     document.body.appendChild(scrim);
     document.body.appendChild(aside);
+    syncSidebarUser();
     return aside;
   }
 
+  /* Bottom user row: name from the ST context (name1), avatar from the
+     native avatar block when present. Nothing invented. */
+  function syncSidebarUser() {
+    var nameEl = $('#gpt-sidebar .gpt-sidebar-name');
+    var avatarEl = $('#gpt-sidebar .gpt-sidebar-avatar');
+    if (!nameEl || !avatarEl) return;
+    var ctx = getContext();
+    var displayName = (ctx && ctx.name1) || '';
+    nameEl.textContent = displayName || '用户';
+    if (avatarEl.querySelector('img')) return;
+    var nativeImg = null;
+    try {
+      nativeImg = document.querySelector('#user_avatar_block .avatar-container.selected .avatar');
+    } catch (e) {
+      nativeImg = null;
+    }
+    var src = nativeImg && nativeImg.getAttribute('src');
+    if (src) {
+      var img = document.createElement('img');
+      img.alt = '';
+      img.src = src;
+      avatarEl.textContent = '';
+      avatarEl.appendChild(img);
+    } else if (displayName) {
+      avatarEl.textContent = displayName.charAt(0);
+    } else {
+      avatarEl.textContent = '';
+    }
+  }
+
   function animateSidebarWillChange() {
-    var sidebar = $('#muse-sidebar');
-    var scrim = $('#muse-scrim');
+    var sidebar = $('#gpt-sidebar');
+    var scrim = $('#gpt-scrim');
     if (!sidebar) return;
-    sidebar.classList.add('muse-animating');
-    if (scrim) scrim.classList.add('muse-animating');
+    sidebar.classList.add('gpt-animating');
+    if (scrim) scrim.classList.add('gpt-animating');
     setTimeout(function () {
-      sidebar.classList.remove('muse-animating');
-      if (scrim) scrim.classList.remove('muse-animating');
+      sidebar.classList.remove('gpt-animating');
+      if (scrim) scrim.classList.remove('gpt-animating');
     }, 400);
   }
 
   function isSidebarOpen() {
     if (isPhoneWidth()) return sidebarOpenPhone;
-    return !document.body.classList.contains('muse-sidebar-collapsed');
+    return !document.body.classList.contains('gpt-sidebar-hidden');
   }
 
   function updateHamburgerLabel() {
-    var btn = $('#muse-hamburger');
+    var btn = $('#gpt-hamburger');
     if (!btn) return;
     btn.setAttribute('aria-label', isSidebarOpen() ? '关闭侧栏' : '打开侧栏');
   }
 
   function toggleSidebar() {
-    var sidebar = $('#muse-sidebar');
+    var sidebar = $('#gpt-sidebar');
     if (!sidebar) return;
     if (isPhoneWidth()) {
       if (sidebarOpenPhone) {
         closeSidebarPhone();
       } else {
-        /* A desktop collapse must not keep the phone sidebar off-screen
-           (F19: equal-specificity collision between .muse-open and the
-           collapsed rule). */
-        document.body.classList.remove('muse-sidebar-collapsed');
+        /* Phone overlay is independent of the sidebar setting (the setting
+           only hides the persistent desktop column); do not touch the
+           setting class here. */
         sidebarOpenPhone = true;
         animateSidebarWillChange();
-        sidebar.classList.add('muse-open');
-        var scrim = $('#muse-scrim');
-        if (scrim) scrim.classList.add('muse-open');
+        document.body.classList.add('gpt-sidebar-open');
       }
       updateHamburgerLabel();
       return;
     }
     animateSidebarWillChange();
-    document.body.classList.toggle('muse-sidebar-collapsed');
+    document.body.classList.toggle('gpt-sidebar-hidden');
+    settings.sidebar = !document.body.classList.contains('gpt-sidebar-hidden');
+    saveSettings();
     updateHamburgerLabel();
   }
 
   function closeSidebarPhone() {
-    var sidebar = $('#muse-sidebar');
-    var scrim = $('#muse-scrim');
+    var sidebar = $('#gpt-sidebar');
     if (!sidebar || !sidebarOpenPhone) return;
     sidebarOpenPhone = false;
     animateSidebarWillChange();
-    sidebar.classList.remove('muse-open');
-    if (scrim) scrim.classList.remove('muse-open');
+    document.body.classList.remove('gpt-sidebar-open');
     updateHamburgerLabel();
   }
 
   function buildHamburger() {
-    if ($('#muse-hamburger')) return;
+    if ($('#gpt-hamburger')) return;
     var btn = document.createElement('button');
     btn.type = 'button';
-    btn.id = 'muse-hamburger';
+    btn.id = 'gpt-hamburger';
     btn.setAttribute('aria-label', '打开侧栏');
     btn.innerHTML = svgIcon(ICONS.menu, 22);
     btn.addEventListener('click', function (e) {
@@ -623,610 +483,113 @@
       /* Drawer-bar mode (iOS 27.1+): no #top-bar exists. The hamburger
          floats top-left instead of depending on the missing top bar. */
       logWarn('#top-bar missing (drawer-bar mode?); hamburger floats top-left');
-      btn.classList.add('muse-hamburger-floating');
+      btn.classList.add('gpt-hamburger-floating');
       document.body.appendChild(btn);
     }
   }
 
   /* ------------------------------------------------------------------ */
-  /* Floating pill tab bar (C6) — JS-built, 5 slots. Active state is    */
-  /* tracked by MutationObserver on .openDrawer (see below).             */
+  /* Drawer proxy (D2 layer 3): click the native toggle, never rebuild  */
+  /* a drawer. openDrawerById / nativeToggle, claude-web official-layout */
   /* ------------------------------------------------------------------ */
 
-  var TAB_SLOTS = [
-    { key: 'chat', label: '主聊天', icon: 'chat', action: goChat },
-    { key: 'characters', label: '角色', icon: 'news', action: function () { goDrawer('characters'); } },
-    { key: 'presets', label: '预设', icon: 'bulb', action: function () { goDrawer('presets'); } },
-    { key: 'world', label: '世界书', icon: 'checkSquare', action: function () { goDrawer('world'); } },
-    { key: 'backgrounds', label: '背景', icon: 'grid', action: function () { goDrawer('backgrounds'); } },
-  ];
-
-  function buildTabBar() {
-    if ($('#muse-tabbar')) return $('#muse-tabbar');
-    var bar = document.createElement('nav');
-    bar.id = 'muse-tabbar';
-    bar.setAttribute('aria-label', '底部标签栏');
-    TAB_SLOTS.forEach(function (slot) {
-      var btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'muse-tabbar-slot';
-      btn.setAttribute('data-tab-key', slot.key);
-      btn.setAttribute('aria-label', slot.label);
-      btn.innerHTML = '<span class="muse-tabbar-pill">' + svgIcon(ICONS[slot.icon], 28) + '</span>';
-      btn.addEventListener('click', slot.action);
-      bar.appendChild(btn);
-    });
-    document.body.appendChild(bar);
-    return bar;
+  function nativeToggleFor(panelId) {
+    var panel = document.getElementById(panelId);
+    if (!panel) return null;
+    var drawer = panel.closest ? panel.closest('.drawer') : null;
+    if (!drawer) return null;
+    return drawer.querySelector(':scope > .drawer-toggle');
   }
 
-  function slotKeyForOpenPanels() {
-    var open = openDrawerPanels();
-    if (!open.length) return 'chat';
-    var panelId = open[0].id;
-    if (lastOpenedPanelId) {
-      for (var i = 0; i < open.length; i++) {
-        if (open[i].id === lastOpenedPanelId) {
-          panelId = lastOpenedPanelId;
-          break;
-        }
-      }
+  function openDrawerById(wrapperId) {
+    var t = document.querySelector('#' + wrapperId + ' > .drawer-toggle');
+    if (!t) return false;
+    t.click();
+    return true;
+  }
+
+  function openDrawer(panelId, wrapperId) {
+    if (wrapperId && openDrawerById(wrapperId)) return;
+    var toggle = nativeToggleFor(panelId);
+    if (toggle) {
+      toggle.click();
+      return;
     }
-    if (panelId === 'right-nav-panel') return 'characters';
-    if (panelId === 'left-nav-panel') return 'presets';
-    if (panelId === 'WorldInfo') return 'world';
-    if (panelId === 'Backgrounds') return 'backgrounds';
-    return 'chat';
+    logWarn('drawer toggle not found for panel #' + panelId + '; leaving native');
   }
 
-  function navKeyForOpenPanels() {
-    var open = openDrawerPanels();
-    if (!open.length) return 'chat';
-    var panelId = open[0].id;
-    var map = {
-      'right-nav-panel': 'characters',
-      'left-nav-panel': 'presets',
-      'rm_api_block': 'api',
-      'AdvancedFormatting': 'formatting',
-      'WorldInfo': 'world',
-      'Backgrounds': 'backgrounds',
-      'rm_extensions_block': 'extensions',
-      'PersonaManagement': 'personas',
-      'user-settings-block': 'settings',
-    };
-    return map[panelId] || 'chat';
+  function closeAllDrawers() {
+    var closed = false;
+    var holders = [document.getElementById('top-settings-holder'), document.getElementById('rightNavHolder')];
+    holders.forEach(function (holder) {
+      if (!holder) return;
+      var open = holder.querySelectorAll('.drawer-content.openDrawer');
+      open.forEach(function (content) {
+        var toggle = content.closest('.drawer') ? content.closest('.drawer').querySelector(':scope > .drawer-toggle') : null;
+        if (toggle) {
+          toggle.click();
+          closed = true;
+        }
+      });
+    });
+    return closed;
   }
 
+  function goChat() {
+    closeAllDrawers();
+    closeSidebarPhone();
+  }
+
+  function goDrawer(key) {
+    var d = DRAWERS[key];
+    if (!d) return;
+    closeSidebarPhone();
+    openDrawer(d.panelId, d.wrapperId);
+  }
+
+  /* Track which drawer is open so the strip underline and the sidebar
+     active row follow the native state (no guessing from clicks alone). */
   function updateActiveStates() {
-    var tabKey = slotKeyForOpenPanels();
-    $$('.muse-tabbar-slot').forEach(function (slot) {
-      var active = slot.getAttribute('data-tab-key') === tabKey;
-      slot.classList.toggle('muse-active', active);
-      if (active) {
-        slot.setAttribute('aria-current', 'page');
-      } else {
-        slot.removeAttribute('aria-current');
+    var activePanel = null;
+    document.querySelectorAll('.drawer-content.openDrawer').forEach(function (content) {
+      if (content.id) activePanel = content.id;
+      var drawer = content.closest ? content.closest('.drawer') : null;
+      if (drawer) drawer.classList.add('gpt-active');
+    });
+    document.querySelectorAll('.drawer.gpt-active').forEach(function (drawer) {
+      if (!drawer.querySelector('.drawer-content.openDrawer')) {
+        drawer.classList.remove('gpt-active');
       }
     });
-    var navKey = navKeyForOpenPanels();
-    $$('.muse-sidebar-item').forEach(function (item) {
-      var active = item.getAttribute('data-nav-key') === navKey;
-      item.classList.toggle('muse-active', active);
-      if (active) {
-        item.setAttribute('aria-current', 'page');
-      } else {
-        item.removeAttribute('aria-current');
-      }
-    });
-  }
-
-  function watchDrawers() {
-    if (drawerObserver) return;
-    if (typeof MutationObserver === 'undefined') {
-      logWarn('MutationObserver unavailable; tab-bar active state will not track');
-      return;
-    }
-    var scheduled = false;
-    drawerObserver = new MutationObserver(function (mutations) {
-      var relevant = false;
-      for (var i = 0; i < mutations.length; i++) {
-        var m = mutations[i];
-        if (m.type === 'attributes' && m.attributeName === 'class') {
-          relevant = true;
-          break;
-        }
-        if (m.type === 'childList') {
-          relevant = true;
-          break;
-        }
-      }
-      if (!relevant || scheduled) return;
-      scheduled = true;
-      requestAnimationFrame(function () {
-        scheduled = false;
-        /* Track the most recently opened panel for the tab-bar active slot. */
-        var currentIds = openDrawerPanels().map(function (p) { return p.id; });
-        currentIds.forEach(function (id) {
-          if (prevOpenPanelIds.indexOf(id) === -1) lastOpenedPanelId = id;
-        });
-        prevOpenPanelIds = currentIds;
-        pruneAnimatedPanels();
-        updateActiveStates();
-        markPanelAnimating();
+    var key = null;
+    if (activePanel) {
+      Object.keys(DRAWERS).forEach(function (k) {
+        if (DRAWERS[k].panelId === activePanel) key = k;
       });
-    });
-    var holder = $('#top-settings-holder');
-    if (holder) {
-      drawerObserver.observe(holder, { attributes: true, attributeFilter: ['class'], childList: true, subtree: true });
-    } else {
-      logWarn('#top-settings-holder missing; watching document.body for drawer changes');
-      drawerObserver.observe(document.body, { attributes: true, attributeFilter: ['class'], childList: true, subtree: true });
     }
-    updateActiveStates();
-  }
-
-  /* Promotion-hint place 2 of 4 lives on the open panel only while it
-     animates: add .muse-panel-animating on open, drop it 400ms later.
-     F2: the class removal itself fires the drawer observer, which used to
-     re-add the class forever. A WeakSet remembers panels that already
-     animated this open-cycle; it is pruned when a panel closes. */
-  function panelAnimatedSet() {
-    if (!panelAnimated) {
-      try {
-        panelAnimated = new WeakSet();
-      } catch (e) {
-        panelAnimated = null;
-      }
-    }
-    return panelAnimated;
-  }
-
-  function pruneAnimatedPanels() {
-    var set = panelAnimatedSet();
-    if (!set) return;
-    $$('#top-settings-holder .drawer-content').forEach(function (panel) {
-      if (!panel.classList.contains('openDrawer')) set.delete(panel);
-    });
-  }
-
-  function markPanelAnimating() {
-    var set = panelAnimatedSet();
-    $$('#top-settings-holder > .drawer > .drawer-content.openDrawer').forEach(function (panel) {
-      if (set && set.has(panel)) return;
-      if (panel.classList.contains('muse-panel-animating')) return;
-      if (set) set.add(panel);
-      panel.classList.add('muse-panel-animating');
-      setTimeout(function () {
-        panel.classList.remove('muse-panel-animating');
-      }, 400);
+    document.querySelectorAll('#gpt-sidebar .gpt-sidebar-item').forEach(function (item) {
+      item.classList.toggle('gpt-active', !!key && item.getAttribute('data-nav-key') === key);
     });
   }
 
   /* ------------------------------------------------------------------ */
-  /* Settings panel (C7) — JS-built overlay, Muse settings-page style.  */
-  /* Exactly 3 settings: animations, bubble radius, tab bar.            */
+  /* Top bar + composer measurement (D7): real heights, fallback 56/76  */
   /* ------------------------------------------------------------------ */
 
-  function buildSettingsPanel() {
-    if ($('#muse-settings-overlay')) return $('#muse-settings-overlay');
-    var overlay = document.createElement('div');
-    overlay.id = 'muse-settings-overlay';
-    overlay.setAttribute('role', 'dialog');
-    overlay.setAttribute('aria-label', 'Muse 主题设置');
-    overlay.setAttribute('aria-modal', 'true');
-
-    var inner = document.createElement('div');
-    inner.className = 'muse-settings-inner';
-
-    var head = document.createElement('div');
-    head.className = 'muse-settings-head';
-    var title = document.createElement('h1');
-    title.className = 'muse-settings-title';
-    title.textContent = '设置';
-    head.appendChild(title);
-    var closeBtn = document.createElement('button');
-    closeBtn.type = 'button';
-    closeBtn.className = 'muse-settings-close';
-    closeBtn.setAttribute('aria-label', '关闭设置');
-    closeBtn.innerHTML = svgIcon(ICONS.close, 20);
-    closeBtn.addEventListener('click', closeSettingsPanel);
-    head.appendChild(closeBtn);
-    inner.appendChild(head);
-
-    var versionCard = document.createElement('div');
-    versionCard.className = 'muse-settings-card';
-    var vTitle = document.createElement('h2');
-    vTitle.textContent = 'Muse 主题';
-    versionCard.appendChild(vTitle);
-    var vText = document.createElement('p');
-    vText.textContent = 'v2.0.0 · Meta Muse 应用外观（浅色）· 酒馆全部功能保持可用';
-    versionCard.appendChild(vText);
-    var vRow = document.createElement('div');
-    vRow.className = 'muse-settings-row';
-    var vLabel = document.createElement('span');
-    vLabel.className = 'muse-settings-row-label';
-    vLabel.textContent = '主题版本';
-    vRow.appendChild(vLabel);
-    var vValue = document.createElement('span');
-    vValue.className = 'muse-settings-row-label';
-    vValue.textContent = '2.0.0';
-    vRow.appendChild(vValue);
-    versionCard.appendChild(vRow);
-    inner.appendChild(versionCard);
-
-    var card = document.createElement('div');
-    card.className = 'muse-settings-card';
-    var cTitle = document.createElement('h2');
-    cTitle.textContent = '外观与动效';
-    card.appendChild(cTitle);
-    var cText = document.createElement('p');
-    cText.textContent = '只做浅色版；酒馆原生开关不受本主题影响。';
-    card.appendChild(cText);
-
-    var animRow = document.createElement('div');
-    animRow.className = 'muse-settings-row';
-    var animLabel = document.createElement('span');
-    animLabel.className = 'muse-settings-row-label';
-    animLabel.textContent = '动画';
-    var animSub = document.createElement('small');
-    animSub.textContent = '新消息入场、侧栏与面板滑动';
-    animLabel.appendChild(animSub);
-    animRow.appendChild(animLabel);
-    var animSwitch = document.createElement('button');
-    animSwitch.type = 'button';
-    animSwitch.className = 'muse-switch';
-    animSwitch.setAttribute('role', 'switch');
-    animSwitch.setAttribute('aria-checked', settings.animations ? 'true' : 'false');
-    animSwitch.setAttribute('aria-label', '动画开关');
-    animSwitch.addEventListener('click', function () {
-      settings.animations = !settings.animations;
-      animSwitch.setAttribute('aria-checked', settings.animations ? 'true' : 'false');
-      saveSettings();
-      showToast(settings.animations ? '动画已开启' : '动画已关闭');
-    });
-    animRow.appendChild(animSwitch);
-    card.appendChild(animRow);
-
-    var radiusRow = document.createElement('div');
-    radiusRow.className = 'muse-settings-row';
-    var radiusLabel = document.createElement('span');
-    radiusLabel.className = 'muse-settings-row-label';
-    radiusLabel.textContent = '气泡圆角';
-    radiusRow.appendChild(radiusLabel);
-    var seg = document.createElement('div');
-    seg.className = 'muse-segmented';
-    seg.setAttribute('role', 'group');
-    seg.setAttribute('aria-label', '气泡圆角');
-    [16, 20, 24].forEach(function (r) {
-      var b = document.createElement('button');
-      b.type = 'button';
-      b.textContent = r + 'px';
-      b.setAttribute('aria-pressed', settings.bubbleRadius === r ? 'true' : 'false');
-      b.addEventListener('click', function () {
-        settings.bubbleRadius = r;
-        $$('button', seg).forEach(function (x) {
-          x.setAttribute('aria-pressed', x === b ? 'true' : 'false');
-        });
-        saveSettings();
-        showToast('气泡圆角已设为 ' + r + 'px');
-      });
-      seg.appendChild(b);
-    });
-    radiusRow.appendChild(seg);
-    card.appendChild(radiusRow);
-
-    var tabRow = document.createElement('div');
-    tabRow.className = 'muse-settings-row';
-    var tabLabel = document.createElement('span');
-    tabLabel.className = 'muse-settings-row-label';
-    tabLabel.textContent = '悬浮标签栏';
-    var tabSub = document.createElement('small');
-    tabSub.textContent = '底部药丸标签栏显示或隐藏';
-    tabLabel.appendChild(tabSub);
-    tabRow.appendChild(tabLabel);
-    var tabSwitch = document.createElement('button');
-    tabSwitch.type = 'button';
-    tabSwitch.className = 'muse-switch';
-    tabSwitch.setAttribute('role', 'switch');
-    tabSwitch.setAttribute('aria-checked', settings.tabBar ? 'true' : 'false');
-    tabSwitch.setAttribute('aria-label', '悬浮标签栏开关');
-    tabSwitch.addEventListener('click', function () {
-      settings.tabBar = !settings.tabBar;
-      tabSwitch.setAttribute('aria-checked', settings.tabBar ? 'true' : 'false');
-      saveSettings();
-      showToast(settings.tabBar ? '标签栏已显示' : '标签栏已隐藏');
-    });
-    tabRow.appendChild(tabSwitch);
-    card.appendChild(tabRow);
-
-    var resetRow = document.createElement('div');
-    resetRow.className = 'muse-settings-row';
-    var resetBtn = document.createElement('button');
-    resetBtn.type = 'button';
-    resetBtn.className = 'muse-settings-link';
-    resetBtn.textContent = '恢复默认设置';
-    resetBtn.addEventListener('click', function () {
-      settings = {
-        animations: DEFAULTS.animations,
-        bubbleRadius: DEFAULTS.bubbleRadius,
-        tabBar: DEFAULTS.tabBar,
-      };
-      saveSettings();
-      closeSettingsPanel();
-      openSettingsPanel();
-      showToast('已恢复默认设置');
-    });
-    resetRow.appendChild(resetBtn);
-    card.appendChild(resetRow);
-
-    inner.appendChild(card);
-    overlay.appendChild(inner);
-    document.body.appendChild(overlay);
-
-    overlay.addEventListener('keydown', function (e) {
-      if (e.key === 'Escape') {
-        closeSettingsPanel();
-        return;
-      }
-      if (e.key !== 'Tab') return;
-      var focusable = $$('button, input, select, textarea, [tabindex]', overlay).filter(function (el) {
-        return !el.disabled && el.offsetParent !== null;
-      });
-      if (!focusable.length) return;
-      var first = focusable[0];
-      var last = focusable[focusable.length - 1];
-      if (e.shiftKey && document.activeElement === first) {
-        e.preventDefault();
-        last.focus();
-      } else if (!e.shiftKey && document.activeElement === last) {
-        e.preventDefault();
-        first.focus();
-      }
-    });
-    return overlay;
-  }
-
-  function openSettingsPanel() {
-    var overlay = buildSettingsPanel();
-    syncSettingsPanel(overlay);
-    lastFocusBeforeSettings = document.activeElement;
-    overlay.classList.add('muse-open');
-    var closeBtn = $('.muse-settings-close', overlay);
-    if (closeBtn) closeBtn.focus();
-  }
-
-  /* Re-sync every control from `settings` on each open, so a reset (or an
-     external /muse-theme change) is never shown stale. */
-  function syncSettingsPanel(overlay) {
-    $$('.muse-switch', overlay).forEach(function (sw) {
-      var label = sw.getAttribute('aria-label') || '';
-      if (label.indexOf('动画') !== -1) {
-        sw.setAttribute('aria-checked', settings.animations ? 'true' : 'false');
-      } else if (label.indexOf('标签栏') !== -1) {
-        sw.setAttribute('aria-checked', settings.tabBar ? 'true' : 'false');
-      }
-    });
-    $$('.muse-segmented button', overlay).forEach(function (b) {
-      b.setAttribute('aria-pressed', parseInt(b.textContent, 10) === settings.bubbleRadius ? 'true' : 'false');
-    });
-  }
-
-  function closeSettingsPanel() {
-    var overlay = $('#muse-settings-overlay');
-    if (!overlay) return;
-    overlay.classList.remove('muse-open');
-    if (lastFocusBeforeSettings && typeof lastFocusBeforeSettings.focus === 'function') {
-      try {
-        lastFocusBeforeSettings.focus();
-      } catch (e) {
-        /* focus target may be gone after a re-render */
-      }
-      lastFocusBeforeSettings = null;
-    }
-  }
-
-  /* ------------------------------------------------------------------ */
-  /* Send button (C5) + stop button. Native nodes only, restyled.       */
-  /* Visibility is driven by the `input` event — never keydown: Chinese  */
-  /* IME sends Unidentified keydown events.                              */
-  /* ------------------------------------------------------------------ */
-
-  function injectSendArrow() {
-    var sendBtn = $('#send_but') || $('#send_form [type="submit"]');
-    if (!sendBtn) {
-      logWarn('#send_but not found (fallback #send_form [type="submit"] also missing)');
-      return;
-    }
-    if (sendBtn.querySelector('svg.muse-send-arrow')) return;
-    var NS = 'http://www.w3.org/2000/svg';
-    var svg = document.createElementNS(NS, 'svg');
-    svg.setAttribute('class', 'muse-send-arrow');
-    svg.setAttribute('viewBox', '0 0 24 24');
-    svg.setAttribute('width', '18');
-    svg.setAttribute('height', '18');
-    svg.setAttribute('fill', 'none');
-    svg.setAttribute('stroke', '#000000');
-    svg.setAttribute('stroke-width', '2.5');
-    svg.setAttribute('stroke-linecap', 'round');
-    svg.setAttribute('stroke-linejoin', 'round');
-    svg.setAttribute('aria-hidden', 'true');
-    var path = document.createElementNS(NS, 'path');
-    path.setAttribute('d', 'M12 19V5M5 12l7-7 7 7');
-    svg.appendChild(path);
-    sendBtn.appendChild(svg);
-  }
-
-  function updateSendVisibility() {
-    var textarea = $('#send_textarea');
-    var form = $('#send_form');
-    if (!textarea || !form) return;
-    var empty = textarea.value.trim().length === 0;
-    form.classList.toggle('muse-empty', empty);
-  }
-
-  function watchComposer() {
-    var textarea = $('#send_textarea');
-    var form = $('#send_form');
-    if (!textarea) {
-      logWarn('#send_textarea not found; send-button visibility cannot track input');
-      return;
-    }
-    injectSendArrow();
-    updateSendVisibility();
-    if (!composerListenersBound) {
-      composerListenersBound = true;
-      /* Keyboard show/hide lives in watchKeyboard only (one mechanism). */
-      textarea.addEventListener('input', updateSendVisibility);
-    }
-    if (form && typeof ResizeObserver !== 'undefined') {
-      if (composerObserver) composerObserver.disconnect();
-      composerObserver = new ResizeObserver(function () {
-        measureComposerHeight();
-      });
-      composerObserver.observe(form);
-    }
-    measureComposerHeight();
-  }
-
-  function watchStopButton() {
-    var stop = $('#mes_stop');
-    if (!stop) {
-      logWarn('#mes_stop not found; generating state will not hide #send_but');
-      return;
-    }
-    var sync = function () {
-      var generating = false;
-      try {
-        generating = document.body.dataset.generating === 'true' ||
-          stop.style.display === 'flex' ||
-          (stop.offsetParent !== null && getComputedStyle(stop).display !== 'none');
-      } catch (e) {
-        generating = false;
-      }
-      document.body.classList.toggle('muse-generating', generating);
-    };
-    sync();
-    if (typeof MutationObserver !== 'undefined') {
-      if (stopObserver) stopObserver.disconnect();
-      stopObserver = new MutationObserver(sync);
-      stopObserver.observe(stop, { attributes: true, attributeFilter: ['style', 'class'] });
-      stopObserver.observe(document.body, { attributes: true, attributeFilter: ['data-generating'] });
-    }
-  }
-
-  /* ------------------------------------------------------------------ */
-  /* Runtime measurement — never hard-code unverified values.            */
-  /* Top-bar height -> --muse-topbar-h (fallback 56px). Composer height */
-  /* -> --muse-composer-h for the bottom-clearance formula. Which        */
-  /* element is actually fixed decides where the 84px bottom offset     */
-  /* lands (#send_form vs #form_sheld).                                  */
-  /* ------------------------------------------------------------------ */
+  var topbarObserver = null;
 
   function measureTopBar() {
     var topBar = $('#top-bar');
     var h = 56;
-    if (topBar) {
-      try {
+    try {
+      if (topBar) {
         var rect = topBar.getBoundingClientRect();
         if (rect && rect.height > 0) h = Math.round(rect.height);
-      } catch (e) {
-        /* keep fallback */
       }
-    } else {
-      logWarn('#top-bar missing; using 56px fallback for --muse-topbar-h');
-    }
-    cssVarRoot().style.setProperty('--muse-topbar-h', h + 'px');
-    return h;
-  }
-
-  function measureComposerHeight() {
-    var form = $('#send_form');
-    if (!form) return;
-    var h = 52;
-    try {
-      var rect = form.getBoundingClientRect();
-      if (rect && rect.height > 0) h = Math.round(rect.height);
     } catch (e) {
       /* keep fallback */
     }
-    cssVarRoot().style.setProperty('--muse-composer-h', h + 'px');
-  }
-
-  function decideComposerOffset() {
-    var form = $('#send_form');
-    var sheld = $('#form_sheld');
-    if (!form) {
-      logWarn('#send_form not found; composer bottom offset not applied');
-      return;
-    }
-    var formPos = '';
-    var sheldPos = '';
-    try {
-      formPos = getComputedStyle(form).position;
-      if (sheld) sheldPos = getComputedStyle(sheld).position;
-    } catch (e) {
-      /* computed style unavailable; leave CSS fallback in place */
-      return;
-    }
-    if (formPos === 'fixed' || formPos === 'absolute') {
-      /* Base #send_form rule already carries the 84px offset; no class needed. */
-      document.body.classList.remove('muse-sheld-fixed');
-    } else if (sheld && (sheldPos === 'fixed' || sheldPos === 'absolute')) {
-      document.body.classList.add('muse-sheld-fixed');
-    } else {
-      logWarn('#send_form is in normal flow (position: ' + formPos + '); tab-bar clearance relies on #chat padding-bottom only');
-    }
-  }
-
-  /* F24: teardown — remove everything the extension created, disconnect
-     all observers, drop body classes and inline vars. TT reloads the page
-     when an extension is disabled, so in practice this runs via
-     window.__museThemeTeardown or a reload; either way uninstall must
-     leave no orphan chrome behind. */
-  function teardown() {
-    if (retryTimer) {
-      clearInterval(retryTimer);
-      retryTimer = null;
-    }
-    if (toastTimer) {
-      clearTimeout(toastTimer);
-      toastTimer = null;
-    }
-    [chatObserver, drawerObserver, stopObserver, composerObserver, topbarObserver].forEach(function (o) {
-      if (o) {
-        try { o.disconnect(); } catch (e) { /* already gone */ }
-      }
-    });
-    chatObserver = drawerObserver = stopObserver = composerObserver = topbarObserver = null;
-    try { window.removeEventListener('resize', onWindowResize); } catch (e) { /* n/a */ }
-    ['muse-toast', 'muse-sidebar', 'muse-scrim', 'muse-tabbar', 'muse-hamburger', 'muse-settings-overlay'].forEach(function (id) {
-      var n = document.getElementById(id);
-      if (n && n.parentNode) n.parentNode.removeChild(n);
-    });
-    var arrow = document.querySelector('#send_but svg.muse-send-arrow');
-    if (arrow && arrow.parentNode) arrow.parentNode.removeChild(arrow);
-    $$('.muse-panel-animating').forEach(function (n) { n.classList.remove('muse-panel-animating'); });
-    $$('.mes.muse-new').forEach(function (n) { n.classList.remove('muse-new'); });
-    var form = $('#send_form');
-    if (form) form.classList.remove('muse-empty');
-    document.body.classList.remove('muse-no-motion', 'muse-hide-tabbar', 'muse-sidebar-collapsed', 'muse-generating', 'muse-sheld-fixed');
-    try {
-      document.body.style.removeProperty('--muse-bubble-radius');
-      document.body.style.removeProperty('--muse-topbar-h');
-      document.body.style.removeProperty('--muse-composer-h');
-    } catch (e) { /* n/a */ }
-    booted = false;
-    composerListenersBound = false;
-    sidebarOpenPhone = false;
-  }
-
-  function onWindowResize() {
-    measureTopBar();
-    measureComposerHeight();
-    /* Rotating out of phone width with the floating sidebar open would
-       leave its scrim covering the desktop; close it. */
-    if (!isPhoneWidth()) closeSidebarPhone();
-    updateHamburgerLabel();
+    document.body.style.setProperty('--gpt-topbar-h', h + 'px');
   }
 
   function watchTopBar() {
@@ -1239,143 +602,330 @@
     }
   }
 
-  /* ------------------------------------------------------------------ */
-  /* Keyboard: hide the tab bar while typing. visualViewport + focus     */
-  /* events only — layout.ime is documented as always 0, never relied    */
-  /* on alone.                                                            */
-  /* ------------------------------------------------------------------ */
-
-  var keyboardHidden = false;
-
-  function setTabBarKeyboardHidden(hidden) {
-    var bar = $('#muse-tabbar');
-    if (!bar) return;
-    if (hidden === keyboardHidden) return;
-    keyboardHidden = hidden;
-    bar.classList.toggle('muse-keyboard-hidden', hidden);
-  }
-
-  function watchKeyboard() {
-    var vv = window.visualViewport;
-    if (vv && typeof vv.addEventListener === 'function') {
-      vv.addEventListener('resize', function () {
-        var open = vv.height < window.innerHeight - 100;
-        setTabBarKeyboardHidden(open);
-      });
+  function decideComposerOffset() {
+    var form = $('#send_form');
+    var sheld = $('#form_sheld');
+    if (!form) {
+      logWarn('#send_form not found; composer bottom offset not applied');
+      return;
     }
-    document.addEventListener('focusin', function (e) {
-      var t = e.target;
-      if (t && t.id === 'send_textarea') {
-        setTabBarKeyboardHidden(true);
+    /* #chat bottom clearance must clear the whole fixed composer block:
+       prefer #form_sheld (the block), fall back to #send_form + margin. */
+    var h = 76;
+    try {
+      var srect = sheld ? sheld.getBoundingClientRect() : null;
+      if (srect && srect.height > 0) {
+        h = Math.round(srect.height);
+      } else {
+        var rect = form.getBoundingClientRect();
+        if (rect && rect.height > 0) h = Math.round(rect.height) + 20;
       }
-    });
-    document.addEventListener('focusout', function (e) {
-      var t = e.target;
-      if (t && t.id === 'send_textarea') {
-        /* Focus moving straight to another input keeps the keyboard open;
-           only unhide when focus really leaves text input. */
-        var nt = e.relatedTarget;
-        if (nt && (nt.tagName === 'TEXTAREA' || nt.tagName === 'INPUT')) return;
-        /* Tapping send blurs the textarea while the keyboard is still
-           animating down: only unhide once visualViewport says it closed
-           (its resize handler unhides then); no viewport API -> unhide now. */
-        var vv = window.visualViewport;
-        if (vv && vv.height < window.innerHeight - 100) return;
-        setTabBarKeyboardHidden(false);
+    } catch (e) {
+      /* keep fallback */
+    }
+    document.body.style.setProperty('--gpt-composer-h', h + 'px');
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Composer (C5/C6): send-button visibility on `input` (IME-safe —    */
+  /* keydown reports Unidentified for CJK input, so input is the source) */
+  /* ------------------------------------------------------------------ */
+
+  function updateSendVisibility() {
+    var ta = $('#send_textarea');
+    if (!ta) return;
+    document.body.classList.toggle('gpt-has-text', ta.value.trim().length > 0);
+  }
+
+  function watchComposer() {
+    var ta = $('#send_textarea');
+    if (!ta) return;
+    if (ta.dataset.gptWatched) return;
+    ta.dataset.gptWatched = '1';
+    ta.addEventListener('input', updateSendVisibility);
+    ta.addEventListener('change', updateSendVisibility);
+    updateSendVisibility();
+  }
+
+  /* iOS composer focus (adapted from claude-web ios-composer-focus.js):
+     focus from the original tap without Safari's reveal scroll. Focused
+     taps, selection holds, drags and multiple touches keep native handling. */
+  function installIOSComposerFocus() {
+    var doc = document;
+    var tap = null;
+    var clear = function () { tap = null; };
+    var start = function (event) {
+      tap = null;
+      var input = event.target && event.target.closest ? event.target.closest('#send_textarea') : null;
+      if (!input || !event.isTrusted || doc.activeElement === input || event.touches.length !== 1) return;
+      if (input.disabled || input.readOnly) return;
+      var t = event.touches[0];
+      tap = { input: input, id: t.identifier, x: t.clientX, y: t.clientY, at: window.performance.now() };
+    };
+    var move = function (event) {
+      if (!tap) return;
+      var t = null;
+      for (var i = 0; i < event.touches.length; i++) {
+        if (event.touches[i].identifier === tap.id) t = event.touches[i];
       }
+      if (event.touches.length !== 1 || !t || Math.hypot(t.clientX - tap.x, t.clientY - tap.y) > 15) tap = null;
+    };
+    var end = function (event) {
+      var current = tap;
+      tap = null;
+      if (!current || !event.isTrusted || !event.cancelable || event.defaultPrevented || event.touches.length || window.performance.now() - current.at > 800) return;
+      var found = false;
+      for (var i = 0; i < event.changedTouches.length; i++) {
+        if (event.changedTouches[i].identifier === current.id) found = true;
+      }
+      if (!found) return;
+      var input = current.input;
+      if (!input.isConnected || input.disabled || input.readOnly || doc.activeElement === input || event.target !== input) return;
+      event.preventDefault();
+      /* Keep focus synchronous with touchend: iOS needs the user gesture. */
+      input.focus({ preventScroll: true });
+    };
+    doc.addEventListener('touchstart', start, { capture: true, passive: true });
+    doc.addEventListener('touchmove', move, { capture: true, passive: true });
+    doc.addEventListener('touchend', end, { capture: true, passive: false });
+    doc.addEventListener('touchcancel', clear, { capture: true, passive: true });
+  }
+
+  /* iOS keyboard guard (adapted from claude-web ios-keyboard-scroll.js):
+     visualViewport is the source of truth — layout.ime is documented as
+     always 0 and is never relied on. If the page is displaced while the
+     keyboard is open, scroll it back once the gesture ends. */
+  function installIOSKeyboardGuard() {
+    var vv = window.visualViewport;
+    if (!vv || typeof vv.addEventListener !== 'function') return;
+    var timer = 0;
+    var displaced = function () {
+      return Math.abs(window.scrollX) > 1 || Math.abs(window.scrollY) > 1 ||
+        Math.abs(vv.offsetTop || 0) > 1;
+    };
+    var reset = function () {
+      try { window.scrollTo(0, 0); } catch (e) { /* best effort */ }
+    };
+    var onResize = function () {
+      var open = (window.innerHeight - vv.height) > 80;
+      if (!open) return;
+      if (timer) window.clearTimeout(timer);
+      timer = window.setTimeout(function () {
+        timer = 0;
+        if (displaced()) reset();
+      }, 150);
+    };
+    vv.addEventListener('resize', onResize, { passive: true });
+    window.addEventListener('focusout', function () {
+      if (timer) window.clearTimeout(timer);
+      timer = window.setTimeout(function () {
+        timer = 0;
+        if (displaced()) reset();
+      }, 150);
     });
   }
 
   /* ------------------------------------------------------------------ */
-  /* New-message animation (M7, design 03 §4.3). Seen-set keyed by      */
-  /* .mes attribute mesid — NOT id, NOT data-mesid. Virtualization is   */
-  /* OFF by default, but .mes nodes ARE rebuilt on message delete, so    */
-  /* the seen-set still applies. Batch > 3 skips, off-screen skips,     */
-  /* initial-load skips; animationend + timeout cleanup.                 */
+  /* Stop button (C7): generating state. Three signals, same as CW:     */
+  /* body[data-generating="true"], #mes_stop inline display flex, and    */
+  /* generation events when the host exposes them.                       */
   /* ------------------------------------------------------------------ */
 
-  function mesIdOf(node) {
+  var stopObserver = null;
+  var generationSubscribed = false;
+
+  function updateGeneratingState() {
+    var stop = document.getElementById('mes_stop');
+    var active = false;
     try {
-      return node.getAttribute('mesid');
+      if (document.body && document.body.dataset.generating === 'true') active = true;
+      if (stop && stop.style && stop.style.display === 'flex') active = true;
+    } catch (e) {
+      /* keep idle */
+    }
+    document.body.classList.toggle('gpt-generating', active);
+  }
+
+  function watchStopButton() {
+    updateGeneratingState();
+    var stop = document.getElementById('mes_stop');
+    if (stop && !stop.dataset.gptWatched) {
+      stop.dataset.gptWatched = '1';
+      if (typeof MutationObserver !== 'undefined') {
+        if (stopObserver) stopObserver.disconnect();
+        stopObserver = new MutationObserver(updateGeneratingState);
+        stopObserver.observe(stop, { attributes: true, attributeFilter: ['style', 'class'] });
+      }
+    }
+    var ctx = getContext();
+    var source = ctx && ctx.eventSource;
+    var types = (ctx && (ctx.eventTypes || ctx.event_types)) || {};
+    /* Guard: wireHostNodes runs up to 10 times (retry loop); subscribing
+       every time would stack duplicate listeners on the same events. */
+    if (source && typeof source.on === 'function' && !generationSubscribed) {
+      generationSubscribed = true;
+      var startType = types.GENERATION_STARTED || 'generation_started';
+      var endType = types.GENERATION_ENDED || 'generation_ended';
+      try {
+        source.on(startType, function (_a, _b, dryRun) {
+          if (dryRun === true) return;
+          document.body.classList.add('gpt-generating');
+        });
+        source.on(endType, function () { updateGeneratingState(); });
+      } catch (e) {
+        /* event subscription is a bonus; the #mes_stop signal is primary */
+      }
+    }
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Dark-surface neutralizer (D2 safety net, no guessed selectors):    */
+  /* elements whose COMPUTED background is near-black or saturated red  */
+  /* get .gpt-lighten (white bg, black text). Images, inputs, buttons   */
+  /* and our own nodes are excluded — those are handled by CSS rules.   */
+  /* A miss leaves the element native and is logged as a known limit.   */
+  /* ------------------------------------------------------------------ */
+
+  var scannedElements = new WeakSet();
+
+  function parsedBgColor(el) {
+    try {
+      var cs = window.getComputedStyle(el);
+      if (!cs) return null;
+      if (cs.backgroundImage && cs.backgroundImage !== 'none') return null;
+      var bg = cs.backgroundColor || '';
+      var m = bg.match(/rgba?\(([^)]+)\)/);
+      if (!m) return null;
+      var parts = m[1].split(',').map(function (s) { return parseFloat(s); });
+      if (parts.length < 3 || isNaN(parts[0])) return null;
+      if (parts.length >= 4 && parts[3] === 0) return null;
+      return { r: parts[0], g: parts[1], b: parts[2] };
     } catch (e) {
       return null;
     }
   }
 
-  function rememberMesId(id) {
-    if (id === null || id === undefined || id === '') return;
-    if (!seenMesIds.has(id)) {
-      seenMesIds.add(id);
-      seenOrder.push(id);
-      while (seenOrder.length > SEEN_CAP) {
-        var oldest = seenOrder.shift();
-        seenMesIds.delete(oldest);
+  function luminance(c) {
+    var f = function (v) {
+      v = v / 255;
+      return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+    };
+    return 0.2126 * f(c.r) + 0.7152 * f(c.g) + 0.0722 * f(c.b);
+  }
+
+  function shouldNeutralize(el) {
+    if (!el || el.nodeType !== 1) return false;
+    if (scannedElements.has(el)) return false;
+    scannedElements.add(el);
+    if (el.closest && el.closest('#gpt-sidebar, #gpt-settings-overlay, #gpt-toast, #gpt-hamburger')) return false;
+    var tag = el.tagName;
+    if (tag === 'IMG' || tag === 'VIDEO' || tag === 'SVG' || tag === 'INPUT' ||
+        tag === 'SELECT' || tag === 'TEXTAREA' || tag === 'BUTTON') return false;
+    var c = parsedBgColor(el);
+    if (!c) return false;
+    /* Near-black surface (the database-assistant bar, dark cards). */
+    if (luminance(c) < 0.15) return true;
+    /* Saturated red surface (the lab-mode banner). */
+    if (c.r > 100 && c.r - c.g > 40 && c.r - c.b > 40) return true;
+    return false;
+  }
+
+  function neutralizeIn(root, cls) {
+    if (!root || typeof root.querySelectorAll !== 'function') return 0;
+    var hits = 0;
+    var els = root.querySelectorAll('*');
+    for (var i = 0; i < els.length; i++) {
+      var el = els[i];
+      if (shouldNeutralize(el)) {
+        el.classList.add(cls);
+        hits++;
+      }
+    }
+    return hits;
+  }
+
+  /* Database-assistant bar: direct children of #chat that are not messages. */
+  function neutralizeChatStrips() {
+    var chat = document.getElementById('chat');
+    if (!chat) return;
+    var kids = chat.children;
+    for (var i = 0; i < kids.length; i++) {
+      var el = kids[i];
+      if (el.classList && (el.classList.contains('mes') || el.classList.contains('welcomePanel'))) continue;
+      if (shouldNeutralize(el)) {
+        el.classList.add('gpt-darkstrip');
+        logInfo('neutralized a dark strip inside #chat (database-assistant bar?)');
       }
     }
   }
+
+  function neutralizePanel(panel) {
+    if (!panel) return;
+    var hits = neutralizeIn(panel, 'gpt-lighten');
+    if (hits > 0) {
+      logInfo('neutralized ' + hits + ' dark/red surface(s) in #' + panel.id);
+    }
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Chat watcher (C3/C4/D5): entry animation once per mesid, strips.   */
+  /* ------------------------------------------------------------------ */
+
+  var chatObserver = null;
+  var seenMesIds = new Set();
+  var seenPrunedAt = 0;
 
   function seedSeenSet(chat) {
-    $$('.mes[mesid]', chat).forEach(function (mes) {
-      rememberMesId(mesIdOf(mes));
-    });
-  }
-
-  function isOffScreen(node, chat) {
-    try {
-      var r = node.getBoundingClientRect();
-      var c = chat.getBoundingClientRect();
-      return r.bottom < c.top || r.top > c.bottom;
-    } catch (e) {
-      return false;
+    var rows = chat.querySelectorAll(':scope > .mes[mesid]');
+    for (var i = 0; i < rows.length; i++) {
+      seenMesIds.add(rows[i].getAttribute('mesid'));
     }
   }
 
-  function animateNewMessage(mes) {
-    if (!settings.animations) return;
-    mes.classList.add('muse-new');
-    var cleaned = false;
-    var cleanup = function () {
-      if (cleaned) return;
-      cleaned = true;
-      mes.classList.remove('muse-new');
-    };
-    mes.addEventListener('animationend', cleanup, { once: true });
-    setTimeout(cleanup, MESSAGE_ANIM_MS + 100);
-  }
-
-  function handleAddedMessages(nodes, chat) {
+  function handleAddedMessages(nodes) {
     var fresh = [];
-    nodes.forEach(function (node) {
-      if (!node || node.nodeType !== 1) return;
-      var candidates = [];
-      if (node.classList && node.classList.contains('mes')) candidates.push(node);
-      if (typeof node.querySelectorAll === 'function') {
-        candidates = candidates.concat($$('.mes', node));
+    for (var i = 0; i < nodes.length; i++) {
+      var n = nodes[i];
+      if (!n || n.nodeType !== 1) continue;
+      if (n.classList && n.classList.contains('mes')) {
+        fresh.push(n);
+      } else if (n.querySelectorAll) {
+        var inner = n.querySelectorAll('.mes');
+        for (var j = 0; j < inner.length; j++) fresh.push(inner[j]);
       }
-      candidates.forEach(function (mes) {
-        var id = mesIdOf(mes);
-        if (id === null || id === '') return;
-        if (seenMesIds.has(id)) return;
-        rememberMesId(id);
-        fresh.push(mes);
-      });
+    }
+    if (fresh.length === 0) return;
+    /* Record ids first, even when animations are off — otherwise a later
+       remount would treat old messages as brand-new and animate them. */
+    var unseen = [];
+    fresh.forEach(function (m) {
+      var id = m.getAttribute('mesid');
+      if (id === null || seenMesIds.has(id)) return;
+      seenMesIds.add(id);
+      unseen.push(m);
     });
-    if (!fresh.length) return;
-    if (fresh.length > BATCH_SKIP) return;
-    fresh.forEach(function (mes) {
-      if (isOffScreen(mes, chat)) return;
-      animateNewMessage(mes);
+    if (!settings.animations) return;
+    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (unseen.length === 0 || unseen.length > 3) return;
+    unseen.forEach(function (m) {
+      m.classList.add('gpt-enter');
+      m.addEventListener('animationend', function () {
+        m.classList.remove('gpt-enter');
+      }, { once: true });
+      setTimeout(function () { m.classList.remove('gpt-enter'); }, 500);
     });
+    if (seenMesIds.size > 1000 && Date.now() - seenPrunedAt > 60000) {
+      seenPrunedAt = Date.now();
+      var keep = Array.from(seenMesIds).slice(-500);
+      seenMesIds = new Set(keep);
+    }
   }
 
   function watchChat() {
-    var chat = $('#chat');
-    if (!chat) {
-      logWarn('#chat not found; new-message animation disabled');
-      return;
-    }
-    /* Initial load: everything already here is history, never animate. */
+    var chat = document.getElementById('chat');
+    if (!chat) return;
     seedSeenSet(chat);
+    neutralizeChatStrips();
     if (typeof MutationObserver === 'undefined') {
       logWarn('MutationObserver unavailable; new-message animation disabled');
       return;
@@ -1385,33 +935,220 @@
       var added = [];
       mutations.forEach(function (m) {
         if (m.type !== 'childList' || !m.addedNodes) return;
-        for (var i = 0; i < m.addedNodes.length; i++) {
-          added.push(m.addedNodes[i]);
-        }
+        for (var i = 0; i < m.addedNodes.length; i++) added.push(m.addedNodes[i]);
       });
-      if (added.length) handleAddedMessages(added, chat);
+      if (added.length) {
+        handleAddedMessages(added);
+        neutralizeChatStrips();
+      }
     });
     chatObserver.observe(chat, { childList: true, subtree: true });
   }
 
   /* ------------------------------------------------------------------ */
-  /* Slash command /muse-theme                                          */
+  /* Drawer watcher: neutralize dark surfaces when a panel opens, and   */
+  /* keep the strip underline / sidebar active row in sync.             */
   /* ------------------------------------------------------------------ */
 
-  function registerSlashCommand() {
+  var drawerObserver = null;
+  var panelScanTimer = 0;
+
+  function scanOpenPanels() {
+    document.querySelectorAll('.drawer-content.openDrawer').forEach(function (panel) {
+      neutralizePanel(panel);
+    });
+    updateActiveStates();
+  }
+
+  function watchDrawers() {
+    scanOpenPanels();
+    if (typeof MutationObserver === 'undefined') return;
+    if (drawerObserver) drawerObserver.disconnect();
+    drawerObserver = new MutationObserver(function (mutations) {
+      var relevant = false;
+      mutations.forEach(function (m) {
+        if (m.type === 'attributes' && m.attributeName === 'class') relevant = true;
+        if (m.type === 'childList') relevant = true;
+      });
+      if (!relevant) return;
+      if (panelScanTimer) window.clearTimeout(panelScanTimer);
+      panelScanTimer = window.setTimeout(function () {
+        panelScanTimer = 0;
+        scanOpenPanels();
+      }, 250);
+    });
+    var holder = document.getElementById('top-settings-holder');
+    if (holder) {
+      drawerObserver.observe(holder, { attributes: true, attributeFilter: ['class'], childList: true, subtree: true });
+    }
+    var rightNav = document.getElementById('rightNavHolder');
+    if (rightNav) {
+      drawerObserver.observe(rightNav, { attributes: true, attributeFilter: ['class'], childList: true, subtree: true });
+    }
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Settings panel (C24, D6): exactly 3 settings.                      */
+  /* ------------------------------------------------------------------ */
+
+  var toastTimer = 0;
+
+  function showToast(msg) {
+    var toast = $('#gpt-toast');
+    if (!toast) return;
+    toast.textContent = msg;
+    toast.classList.add('gpt-show');
+    if (toastTimer) window.clearTimeout(toastTimer);
+    toastTimer = window.setTimeout(function () {
+      toast.classList.remove('gpt-show');
+    }, 2500);
+  }
+
+  function buildStaticChrome() {
+    var toast = document.createElement('div');
+    toast.id = 'gpt-toast';
+    toast.setAttribute('role', 'status');
+    toast.setAttribute('aria-live', 'polite');
+    document.body.appendChild(toast);
+    buildSidebar();
+    buildHamburger();
+  }
+
+  function openSettingsPanel() {
+    if ($('#gpt-settings-overlay')) return;
+    var overlay = document.createElement('div');
+    overlay.id = 'gpt-settings-overlay';
+    overlay.addEventListener('click', function (e) {
+      if (e.target === overlay) closeSettingsPanel();
+    });
+
+    var panel = document.createElement('div');
+    panel.id = 'gpt-settings-panel';
+    panel.setAttribute('role', 'dialog');
+    panel.setAttribute('aria-label', 'ChatGPT 主题设置');
+
+    var title = document.createElement('h2');
+    title.textContent = 'ChatGPT 主题设置';
+    panel.appendChild(title);
+    var sub = document.createElement('p');
+    sub.className = 'gpt-settings-sub';
+    sub.textContent = 'ChatGPT Theme for TT Tavern · v' + VERSION + ' · 浅色版';
+    panel.appendChild(sub);
+
+    /* 1 — Animations. */
+    var row1 = document.createElement('div');
+    row1.className = 'gpt-settings-row';
+    var lab1 = document.createElement('label');
+    lab1.textContent = '动画';
+    lab1.setAttribute('for', 'gpt-set-animations');
+    row1.appendChild(lab1);
+    var anim = document.createElement('input');
+    anim.type = 'checkbox';
+    anim.id = 'gpt-set-animations';
+    anim.checked = settings.animations;
+    anim.addEventListener('change', function () {
+      settings.animations = anim.checked;
+      saveSettings();
+      showToast(settings.animations ? '动画已开启' : '动画已关闭');
+    });
+    row1.appendChild(anim);
+    panel.appendChild(row1);
+
+    /* 2 — Bubble radius 16/20/24 (default 24). */
+    var row2 = document.createElement('div');
+    row2.className = 'gpt-settings-row';
+    var lab2 = document.createElement('label');
+    lab2.textContent = '气泡圆角';
+    row2.appendChild(lab2);
+    var seg = document.createElement('div');
+    seg.className = 'gpt-settings-seg';
+    [16, 20, 24].forEach(function (r) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = r + 'px';
+      b.classList.toggle('gpt-active', settings.bubbleRadius === r);
+      b.addEventListener('click', function () {
+        settings.bubbleRadius = r;
+        saveSettings();
+        seg.querySelectorAll('button').forEach(function (x) {
+          x.classList.toggle('gpt-active', x === b);
+        });
+        showToast('气泡圆角已设为 ' + r + 'px');
+      });
+      seg.appendChild(b);
+    });
+    row2.appendChild(seg);
+    panel.appendChild(row2);
+
+    /* 3 — Sidebar show/hide (default show). */
+    var row3 = document.createElement('div');
+    row3.className = 'gpt-settings-row';
+    var lab3 = document.createElement('label');
+    lab3.textContent = '侧栏';
+    lab3.setAttribute('for', 'gpt-set-sidebar');
+    row3.appendChild(lab3);
+    var side = document.createElement('input');
+    side.type = 'checkbox';
+    side.id = 'gpt-set-sidebar';
+    side.checked = settings.sidebar;
+    side.addEventListener('change', function () {
+      settings.sidebar = side.checked;
+      saveSettings();
+      showToast(settings.sidebar ? '侧栏已显示' : '侧栏已隐藏');
+    });
+    row3.appendChild(side);
+    panel.appendChild(row3);
+
+    var closeBtn = document.createElement('button');
+    closeBtn.type = 'button';
+    closeBtn.className = 'gpt-settings-close';
+    closeBtn.textContent = '完成';
+    closeBtn.addEventListener('click', closeSettingsPanel);
+    panel.appendChild(closeBtn);
+
+    overlay.appendChild(panel);
+    document.body.appendChild(overlay);
+    document.addEventListener('keydown', escCloseSettings, true);
+  }
+
+  function escCloseSettings(e) {
+    if (e.key === 'Escape') closeSettingsPanel();
+  }
+
+  function closeSettingsPanel() {
+    var overlay = $('#gpt-settings-overlay');
+    if (!overlay) return;
+    document.removeEventListener('keydown', escCloseSettings, true);
+    overlay.classList.add('gpt-closing');
+    setTimeout(function () {
+      if (overlay.parentNode) overlay.parentNode.removeChild(overlay);
+    }, 220);
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Slash command /gpt-theme (4-arg register form — v2 audit lesson:   */
+  /* the 3rd parameter must be an aliases array, not a help string).    */
+  /* NOTE: this installer must NOT be named `registerSlashCommand`: a   */
+  /* same-named inner function would shadow the host global and the     */
+  /* lookup below would return itself, recursing until stack overflow   */
+  /* (v2 carried exactly this latent bug — its command never registered  */
+  /* at runtime; the v3 smoke test caught it).                          */
+  /* ------------------------------------------------------------------ */
+
+  function installSlashCommand() {
     var register = null;
     try {
-      if (typeof registerSlashCommand === 'function') register = registerSlashCommand;
-      else if (typeof window.registerSlashCommand === 'function') register = window.registerSlashCommand;
+      if (typeof window !== 'undefined' && typeof window.registerSlashCommand === 'function') register = window.registerSlashCommand;
+      else if (typeof registerSlashCommand === 'function') register = registerSlashCommand;
     } catch (e) {
       register = null;
     }
     if (!register) {
-      logWarn('registerSlashCommand unavailable; /muse-theme command not registered (settings still open from the sidebar)');
+      logWarn('registerSlashCommand unavailable; /gpt-theme command not registered (settings still open from the sidebar)');
       return;
     }
     try {
-      register('muse-theme', function (args) {
+      register('gpt-theme', function (args) {
         var arg = (args || '').trim().toLowerCase();
         if (!arg) {
           openSettingsPanel();
@@ -1426,17 +1163,17 @@
           settings.bubbleRadius = parseInt(parts[1], 10);
           saveSettings();
           showToast('气泡圆角已设为 ' + parts[1] + 'px');
-        } else if (parts[0] === 'tabbar' && (parts[1] === 'show' || parts[1] === 'hide')) {
-          settings.tabBar = parts[1] === 'show';
+        } else if (parts[0] === 'sidebar' && (parts[1] === 'show' || parts[1] === 'hide')) {
+          settings.sidebar = parts[1] === 'show';
           saveSettings();
-          showToast(settings.tabBar ? '标签栏已显示' : '标签栏已隐藏');
+          showToast(settings.sidebar ? '侧栏已显示' : '侧栏已隐藏');
         } else {
           openSettingsPanel();
         }
-      }, [], 'Muse 主题设置：/muse-theme 打开设置；animations on|off；radius 16|20|24；tabbar show|hide');
-      logInfo('/muse-theme command registered');
+      }, [], 'ChatGPT 主题设置：/gpt-theme 打开设置；animations on|off；radius 16|20|24；sidebar show|hide');
+      logInfo('/gpt-theme command registered');
     } catch (e) {
-      logWarn('registerSlashCommand threw; /muse-theme command not registered');
+      logWarn('registerSlashCommand threw; /gpt-theme command not registered');
     }
   }
 
@@ -1447,17 +1184,8 @@
   /* wiring a few times instead of assuming first-paint presence.        */
   /* ------------------------------------------------------------------ */
 
-  function buildStaticChrome() {
-    var toast = document.createElement('div');
-    toast.id = 'muse-toast';
-    toast.setAttribute('role', 'status');
-    toast.setAttribute('aria-live', 'polite');
-    document.body.appendChild(toast);
-    buildSidebar();
-    buildTabBar();
-    buildHamburger();
-    buildSettingsPanel();
-  }
+  var booted = false;
+  var retryTimer = null;
 
   function wireHostNodes() {
     watchTopBar();
@@ -1468,6 +1196,7 @@
     watchDrawers();
     updateSendVisibility();
     updateActiveStates();
+    syncSidebarUser();
   }
 
   function boot() {
@@ -1478,11 +1207,13 @@
       setTimeout(boot, 100);
       return;
     }
+    document.documentElement.classList.add('gpt-theme');
     loadSettings(function () {
       buildStaticChrome();
       wireHostNodes();
-      watchKeyboard();
-      registerSlashCommand();
+      installIOSComposerFocus();
+      installIOSKeyboardGuard();
+      installSlashCommand();
       /* Late nodes: drawers, #chat, #send_form can mount after APP_READY.
          Re-run the node-dependent wiring a few times; each watcher is
          idempotent (guards + disconnect before re-observe). */
@@ -1504,8 +1235,16 @@
         }
       }, 1000);
       window.addEventListener('resize', onWindowResize);
-      logInfo('Muse Theme v2.0.0 active (light mode only)');
+      logInfo('ChatGPT Theme v' + VERSION + ' active (light mode only)');
     });
+  }
+
+  function onWindowResize() {
+    measureTopBar();
+    decideComposerOffset();
+    if (!isPhoneWidth() && sidebarOpenPhone) {
+      closeSidebarPhone();
+    }
   }
 
   function bootWhenReady() {
@@ -1541,8 +1280,51 @@
     }
   }
 
+  /* Teardown: remove everything the extension created, disconnect all
+     observers, drop body classes and inline vars. TT reloads the page
+     when an extension is disabled, so in practice this runs via
+     window.__gptThemeTeardown or a reload; either way uninstall must
+     leave no orphan chrome behind. */
+  function teardown() {
+    if (retryTimer) { clearInterval(retryTimer); retryTimer = null; }
+    if (chatObserver) { chatObserver.disconnect(); chatObserver = null; }
+    if (drawerObserver) { drawerObserver.disconnect(); drawerObserver = null; }
+    if (stopObserver) { stopObserver.disconnect(); stopObserver = null; }
+    if (topbarObserver) { topbarObserver.disconnect(); topbarObserver = null; }
+    ['gpt-toast', 'gpt-sidebar', 'gpt-scrim', 'gpt-hamburger', 'gpt-settings-overlay'].forEach(function (id) {
+      var el = document.getElementById(id);
+      if (el && el.parentNode) el.parentNode.removeChild(el);
+    });
+    document.querySelectorAll('.gpt-lighten, .gpt-darkstrip').forEach(function (el) {
+      el.classList.remove('gpt-lighten', 'gpt-darkstrip');
+    });
+    document.querySelectorAll('.drawer.gpt-active').forEach(function (el) {
+      el.classList.remove('gpt-active');
+    });
+    /* Drop re-wire guards so a later re-boot (without page reload) rewires. */
+    ['send_textarea', 'mes_stop'].forEach(function (id) {
+      var el = document.getElementById(id);
+      if (el && el.dataset) delete el.dataset.gptWatched;
+    });
+    document.removeEventListener('keydown', escCloseSettings, true);
+    generationSubscribed = false;
+    document.documentElement.classList.remove('gpt-theme');
+    document.body.classList.remove('gpt-has-text', 'gpt-generating', 'gpt-sidebar-open', 'gpt-sidebar-hidden', 'gpt-no-motion');
+    var key;
+    for (key in TOKENS) {
+      if (Object.prototype.hasOwnProperty.call(TOKENS, key)) {
+        document.body.style.removeProperty(key);
+      }
+    }
+    document.body.style.removeProperty('--gpt-bubble-radius');
+    document.body.style.removeProperty('--gpt-topbar-h');
+    document.body.style.removeProperty('--gpt-composer-h');
+    window.removeEventListener('resize', onWindowResize);
+    booted = false;
+  }
+
   try {
-    window.__museThemeTeardown = teardown;
+    window.__gptThemeTeardown = teardown;
   } catch (e) {
     /* host window not writable; reload still restores original */
   }

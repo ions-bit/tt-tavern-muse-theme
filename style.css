@@ -1,1149 +1,905 @@
-/* ==========================================================================
-   Muse Theme for TT Tavern — style.css · v2.0.0
-   Meta Muse iOS app visual style for TauriTavern 2.5.1 (pure CSS + JS
-   extension, no build step). Light mode ONLY — no dark tokens, no
-   system-dark branch anywhere in this file.
-   Design source: design/02-tokens-components.md + design/03-layout-motion.md.
-   Rules of this file: zero important-flags in any rule; transitions list
-   transform / opacity only (progress bar scaleX is the single linear
-   exception); the layer-promotion hint appears in exactly 4 declarations
-   (see §9); no blur filters; no UA sniffing (pointer:coarse / hover:hover
-   only); inputs >= 16px.
-   All rules are prefixed `html body` for specificity against host styles.
-   ========================================================================== */
+/* ChatGPT Theme for TT Tavern — style.css · v3.0.0
+ * ChatGPT official website light mode for TauriTavern 2.5.1. Pure CSS, no build.
+ * Tokens: design/03-tokens-v3.md (20 core tokens + var() aliases). Light mode only.
+ * Scope: every rule lives under html.gpt-theme (added by index.js at boot);
+ * uninstall / disable removes the class and the file, host returns to original.
+ * Red lines: 0 !important, 0 transition:all, transform/opacity only,
+ * will-change only on the three animated elements while animating, no UA sniffing.
+ */
 
-/* §1 — Tokens (design 02 §1.1–§1.6, light ONLY) */
-html body {
-  --muse-bg: #F2F2F7;
-  --muse-bg-plain: #FFFFFF;
-  --muse-surface: #FFFFFF;
-  --muse-text: #000000;
-  --muse-secondary: #6C6C70;
-  --muse-secondary-large: #8E8E93;
-  --muse-placeholder: #6C6C70;
-  --muse-separator: #C6C6C8;
-  --muse-separator-inset: #C6C6C8;
-  --muse-blue: #007AFF;
-  --muse-blue-text: #0060D0;
-  --muse-green: #34C759;
-  --muse-green-text: #18702F;
-  --muse-green-pill-bg: #DFF5E6;
-  --muse-user-bubble: #B8D8F8;
-  --muse-assistant-bubble: #E8E8E8;
-  --muse-active-pill: #E9E9EB;
-  --muse-track: #E5E5EA;
-  --muse-chevron: #C7C7CC;
-  --muse-icon: #000000;
-  --muse-send-bg: #B8D8F8;
-  --muse-send-arrow: #000000;
-  --muse-send-bg-pressed: #A8C8E8;
-  --muse-send-bg-hover: #AECFEF;
-  --muse-stop-bg: #E9E9EB;
-  --muse-destructive: #FF3B30;
-  --muse-destructive-text: #D70015;
-  --muse-scrim: rgba(0, 0, 0, 0.32);
-  --muse-focus-ring: #0060D0;
-  --muse-card-radius: 24px;
-  --muse-bubble-radius: 20px;
-  --muse-pill-radius: 999px;
-  --muse-nav-radius: 26px;
-  --muse-slot-radius: 20px;
-  --muse-control-radius: 12px;
-  --muse-avatar-radius: 50%;
-  --muse-shadow-card: 0 2px 12px rgba(0, 0, 0, 0.08);
-  --muse-shadow-bar: 0 8px 24px rgba(0, 0, 0, 0.12);
-  --muse-shadow-popup: 0 12px 32px rgba(0, 0, 0, 0.16);
-  --muse-shadow-none: none;
-  --muse-space-0: 0;
-  --muse-space-1: 4px;
-  --muse-space-2: 8px;
-  --muse-space-3: 12px;
-  --muse-space-4: 16px;
-  --muse-space-5: 20px;
-  --muse-space-6: 24px;
-  --muse-space-8: 32px;
-  --muse-space-10: 40px;
-  --muse-space-12: 48px;
-  --muse-font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
-  --muse-dur-open: 300ms;
-  --muse-dur-message: 280ms;
-  --muse-dur-fast: 150ms;
-  --muse-dur-med: 200ms;
-  --muse-dur-slow: 250ms;
-  --muse-ease-out: cubic-bezier(.22, 1, .36, 1);
-  --muse-ease-in: cubic-bezier(.4, 0, 1, 1);
-  --muse-ease-press: ease-out;
-  --muse-press-scale: 0.96;
-  /* Runtime-measured (JS writes real values; fallbacks are design values) */
-  --muse-topbar-h: 56px;
-  --muse-composer-h: 52px;
-  --muse-tabbar-h: 60px;
-  --muse-tabbar-bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+/* §1 — Tokens (fallback layer; index.js writes the same values inline on <body>,
+   which is the authoritative layer per D2 — v2 lesson F1: write to <body>, not <html>). */
+html.gpt-theme {
+  --gpt-page: #FFFFFF;
+  --gpt-sidebar: #F9F9F9;
+  --gpt-sidebar-hover: #EFEFEF;
+  --gpt-bubble-user: #F4F4F4;
+  --gpt-text: #0D0D0D;
+  --gpt-text-2: #5D5D5D;
+  --gpt-text-3: #8F8F8F;
+  --gpt-hairline: rgba(0, 0, 0, 0.10);
+  --gpt-send: #000000;
+  --gpt-code: #ECECEC;
+  --gpt-radius-bubble: 24px;
+  --gpt-radius-card: 16px;
+  --gpt-radius-pill: 999px;
+  --gpt-radius-btn: 8px;
+  --gpt-font: -apple-system, "Söhne", "Segoe UI", system-ui, sans-serif;
+  --gpt-font-body: 16px;
+  --gpt-font-small: 14px;
+  --gpt-font-title: 20px;
+  --gpt-maxw-chat: 768px;
+  --gpt-sidebar-w: 260px;
+  /* Derived aliases (not independent decisions). */
+  --gpt-composer: var(--gpt-page);
+  --gpt-send-arrow: var(--gpt-page);
+  --gpt-accent: var(--gpt-send);
+  --gpt-stop: var(--gpt-bubble-user);
+  --gpt-code-block: var(--gpt-bubble-user);
+  --gpt-sidebar-active: var(--gpt-sidebar-hover);
+  /* Runtime-measured values (JS writes these; the values here are fallbacks). */
+  --gpt-topbar-h: 56px;
+  --gpt-composer-h: 76px;
 }
 
-/* §2 — Base (mobile-native baseline) */
-html body {
-  background-color: var(--muse-bg);
-  font-family: var(--muse-font);
-  color: var(--muse-text);
-  -webkit-tap-highlight-color: transparent;
-  -webkit-text-size-adjust: 100%;
-  overscroll-behavior: none;
+/* §2 — Base: white page, dark text, system font. Background layers go white
+   (the theme's job is a white ChatGPT page; user background images are not
+   part of the ChatGPT look). */
+html.gpt-theme body {
+  background-color: var(--gpt-page);
+  color: var(--gpt-text);
+  font-family: var(--gpt-font);
 }
-html body button,
-html body a,
-html body [role="button"] {
-  touch-action: manipulation;
+html.gpt-theme body #bg1,
+html.gpt-theme body #bg_custom,
+html.gpt-theme body #bg_animation {
+  background-color: var(--gpt-page);
+  background-image: none;
 }
-html body button,
-html body [role="button"] {
-  user-select: none;
-  -webkit-user-select: none;
-  -webkit-touch-callout: none;
+html.gpt-theme body ::selection {
+  background-color: var(--gpt-code);
 }
-html body :focus-visible {
-  outline: 2px solid var(--muse-focus-ring);
+html.gpt-theme body :focus-visible {
+  outline: 2px solid var(--gpt-text);
   outline-offset: 2px;
 }
-html body :focus:not(:focus-visible) {
+html.gpt-theme body :focus:not(:focus-visible) {
   outline: none;
 }
 
-/* §3 — Three breakpoints: sidebar offsets for #top-bar and #sheld.
-   Desktop >= 1025px and iPad 701–1024px share the persistent 280px sidebar.
-   Margin changes are instant (no transition on margin — forbidden). */
+/* §3 — Breakpoints: persistent 260px sidebar offsets #top-bar and #sheld
+   (v2-verified mechanics: margin-left on both; instant switch, no transition
+   on margin — forbidden). Sidebar hidden (setting) collapses the offset. */
 @media (min-width: 701px) {
-  html body #top-bar,
-  html body #sheld {
-    margin-left: 280px;
+  html.gpt-theme body #top-bar,
+  html.gpt-theme body #sheld {
+    margin-left: var(--gpt-sidebar-w);
   }
-  html body.muse-sidebar-collapsed #top-bar,
-  html body.muse-sidebar-collapsed #sheld {
+  html.gpt-theme body.gpt-sidebar-hidden #top-bar,
+  html.gpt-theme body.gpt-sidebar-hidden #sheld {
     margin-left: 0;
+  }
+  /* Sidebar-hidden only hides the persistent desktop column. On phones the
+     sidebar is an overlay opened by the hamburger, independent of the setting. */
+  html.gpt-theme body.gpt-sidebar-hidden #gpt-sidebar {
+    display: none;
   }
 }
 @media (max-width: 700px) {
-  html body #top-bar,
-  html body #sheld {
+  html.gpt-theme body #top-bar,
+  html.gpt-theme body #sheld {
     margin-left: 0;
   }
 }
 
-/* §4 — Top bar (C9): 56px by design, transparent, no shadow, no bottom line.
-   Real height is measured by JS into --muse-topbar-h; the 56px here is the
-   fallback for the first paint. */
-html body #top-bar {
-  height: 56px;
-  min-height: 56px;
-  background-color: transparent;
-  border-bottom: none;
-  padding-left: 16px;
-  padding-right: 16px;
-}
-/* Hamburger trigger injected by JS (first child of #top-bar). */
-html body #muse-hamburger {
-  flex: 0 0 auto;
-  width: 44px;
-  height: 44px;
-  border-radius: 50%;
-  border: 1px solid var(--muse-track);
-  background-color: var(--muse-surface);
-  color: var(--muse-icon);
-  display: inline-flex;
+/* §4 — Top bar (C8): white, measured height, flex row, title never covered.
+   The non-button child is the title area: it flexes and ellipsizes. */
+html.gpt-theme body #top-bar {
+  display: flex;
   align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  padding: 0;
-  transition: transform var(--muse-dur-fast) var(--muse-ease-press);
-}
-html body #muse-hamburger:active {
-  transform: scale(0.92);
-  background-color: var(--muse-active-pill);
-}
-/* Drawer-bar mode fallback: no #top-bar exists, hamburger floats top-left. */
-html body #muse-hamburger.muse-hamburger-floating {
-  position: fixed;
-  top: calc(12px + env(safe-area-inset-top, 0px));
-  left: 12px;
-  z-index: 45;
-  box-shadow: var(--muse-shadow-card);
-}
-
-/* §5 — Chat surface (C2/C3): white page, bottom clearance for tab bar +
-   composer, content column capped and centred on wide screens. */
-html body #chat {
-  background-color: var(--muse-bg-plain);
-  padding-bottom: calc(12px + var(--muse-tabbar-h, 60px) + 12px + var(--muse-composer-h, 52px) + 16px + env(safe-area-inset-bottom, 0px));
-  overscroll-behavior: contain;
-}
-@media (min-width: 1025px) {
-  html body #chat > .mes {
-    max-width: 720px;
-    margin-left: auto;
-    margin-right: auto;
-  }
-}
-@media (min-width: 701px) and (max-width: 1024px) {
-  html body #chat > .mes {
-    max-width: 640px;
-    margin-left: auto;
-    margin-right: auto;
-  }
-}
-/* Message spacing (design 02 §3.3): same-person 8px, different-person 16px. */
-html body #chat > .mes {
-  margin-top: 16px;
-}
-html body #chat > .mes:first-child {
-  margin-top: 0;
-}
-html body #chat > .mes[is_user="true"] + .mes[is_user="true"],
-html body #chat > .mes[is_user="false"] + .mes[is_user="false"] {
-  margin-top: 8px;
-}
-/* Welcome panel: plain white, no card chrome. */
-html body #chat > .welcomePanel {
-  background-color: var(--muse-bg-plain);
-}
-
-/* §6 — Bubbles (C3): colour ONLY on .mes_block, never on .mes layout.
-   User right / blue, assistant left / gray. Radius follows the setting
-   via --muse-bubble-radius (16/20/24, default 20). */
-html body #chat > .mes .mes_block {
-  border-radius: var(--muse-bubble-radius);
-  padding: 12px 16px;
-  box-shadow: none;
-  font-size: 17px;
-  line-height: 1.45;
-  color: var(--muse-text);
-  max-width: 80%;
-}
-html body #chat > .mes[is_user="true"] .mes_block {
-  background-color: var(--muse-user-bubble);
-  margin-left: auto;
-}
-html body #chat > .mes[is_user="false"] .mes_block {
-  background-color: var(--muse-assistant-bubble);
-  margin-right: auto;
-}
-@media (max-width: 700px) {
-  html body #chat > .mes .mes_block {
-    max-width: 85%;
-  }
-}
-/* Bubble internals: links, emphasis, quotes, code. */
-html body #chat > .mes[is_user="true"] .mes_block a {
-  color: var(--muse-text);
-  text-decoration: underline;
-}
-html body #chat > .mes[is_user="false"] .mes_block a {
-  color: var(--muse-blue-text);
-  text-decoration: underline;
-}
-html body #chat > .mes .mes_block blockquote {
-  border-left: 3px solid var(--muse-separator);
+  gap: 4px;
+  height: var(--gpt-topbar-h);
+  min-height: var(--gpt-topbar-h);
+  background-color: var(--gpt-page);
+  border-bottom: 1px solid var(--gpt-hairline);
   padding-left: 12px;
-  margin-left: 0;
+  padding-right: 12px;
 }
-html body #chat > .mes .mes_block code {
-  background-color: rgba(0, 0, 0, 0.06);
-  border-radius: 6px;
-  padding: 2px 6px;
-}
-html body #chat > .mes .mes_block pre {
-  background-color: var(--muse-bg);
-  border-radius: 12px;
-  padding: 12px;
-  font-size: 15px;
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-}
-html body #chat > .mes .mes_block pre code {
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-}
-html body #chat > .mes .mes_block pre code {
-  background-color: transparent;
-  padding: 0;
-}
-/* Message text colour. */
-html body #chat > .mes .mes_text {
-  color: var(--muse-text);
-  font-size: 17px;
-  line-height: 1.45;
-}
-/* Message action rows: quiet, no card chrome. */
-html body #chat > .mes .mes_buttons,
-html body #chat > .mes .extraMesButtons,
-html body #chat > .mes .mes_edit_buttons {
-  background-color: transparent;
-}
-html body #chat > .mes .mes_buttons button,
-html body #chat > .mes .extraMesButtons button {
-  color: var(--muse-secondary);
-}
-/* Swipe counter: small secondary text only. */
-html body #chat > .mes .swipes-counter {
-  color: var(--muse-secondary);
-  font-size: 13px;
-}
-
-/* §7 — Composer (C4) + send button (C5) + stop button.
-   #send_form is the capsule shell; #send_textarea itself stays transparent.
-   Bottom offset lifts the composer above the floating tab bar (84px +
-   safe area). The base #send_form rule below carries the offset whenever
-   the form is fixed/absolute; only #form_sheld needs a runtime class
-   (muse-sheld-fixed, see index.js) when IT is the fixed element. */
-html body #send_form {
-  min-height: 52px;
-  max-height: 160px;
-  background-color: var(--muse-surface);
-  border: 1px solid var(--muse-track);
-  border-radius: 26px;
-  box-shadow: var(--muse-shadow-card);
-  padding: 6px 10px 6px 8px;
-  bottom: calc(84px + env(safe-area-inset-bottom, 0px));
-}
-html body.muse-sheld-fixed #form_sheld {
-  bottom: calc(84px + env(safe-area-inset-bottom, 0px));
-}
-html body #send_textarea {
-  background-color: transparent;
-  border: none;
-  box-shadow: none;
-  color: var(--muse-text);
-  font-size: 17px;
-  line-height: 1.4;
-}
-html body #send_textarea::placeholder {
-  color: var(--muse-placeholder);
-}
-html body #send_form:focus-within {
-  border-color: var(--muse-blue-text);
-}
-html body #send_textarea:focus-visible {
-  outline: none;
-}
-/* Send button: native #send_but, 36px light-blue circle + black SVG up arrow.
-   The Font Awesome glyph is hidden; JS injects the SVG arrow (see index.js).
-   Never a new button — native sendTextareaMessage logic stays untouched. */
-html body #send_but,
-html body #send_form [type="submit"] {
-  flex: 0 0 36px;
-  width: 36px;
-  min-width: 36px;
-  height: 36px;
-  min-height: 36px;
-  border-radius: 50%;
-  background-color: var(--muse-send-bg);
-  color: var(--muse-send-arrow);
-  font-size: 0;
-  line-height: 0;
-  border: none;
-  box-shadow: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0;
-  cursor: pointer;
-  position: relative;
-  transition: transform var(--muse-dur-med) var(--muse-ease-out), opacity var(--muse-dur-med) var(--muse-ease-out), visibility var(--muse-dur-med) var(--muse-ease-out);
-}
-html body #send_but > i,
-html body #send_but > .fa-solid,
-html body #send_but > .fa,
-html body #send_form [type="submit"] > i {
-  display: none;
-}
-html body #send_but svg.muse-send-arrow {
-  display: block;
-  width: 18px;
-  height: 18px;
+html.gpt-theme body #top-bar > button,
+html.gpt-theme body #top-bar > a {
   flex: 0 0 auto;
 }
-/* 44px hit targets (design 02 §3): transparent expansion, visual stays 36px. */
-html body #send_but::before,
-html body #mes_stop::before {
-  content: "";
-  position: absolute;
-  inset: -4px;
+html.gpt-theme body #top-bar > :not(button):not(a) {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--gpt-text);
+  font-weight: 700;
 }
-html body #send_but:active {
-  transform: scale(0.92);
-  background-color: var(--muse-send-bg-pressed);
+html.gpt-theme body #top-bar button {
+  color: var(--gpt-text);
+  border-radius: var(--gpt-radius-btn);
+  min-width: 40px;
+  min-height: 40px;
 }
-/* Empty input: send button hidden (JS toggles .muse-empty on #send_form
-   from the input event — never keydown, Chinese IME sends Unidentified).
-   Visibility (not display:none) so the 200ms M14 appear animation can run
-   and the 36px slot never shifts layout. */
-html body #send_form.muse-empty #send_but {
-  visibility: hidden;
-  opacity: 0;
-  transform: scale(0.8);
-  transition: transform var(--muse-dur-med) var(--muse-ease-in), opacity var(--muse-dur-med) var(--muse-ease-in), visibility var(--muse-dur-med) var(--muse-ease-in);
-}
-/* Generating: native #send_but hidden, independent #mes_stop shown by TT.
-   Stop button restyled to the same 36px circle, gray with a black square.
-   The stop button must ALSO be hidden when not generating: the base rule
-   below sets display:inline-flex, which would otherwise beat the host's
-   own hide rule and leave the stop button visible next to send. */
-html body.muse-generating #send_but {
-  visibility: hidden;
-  opacity: 0;
-  transform: scale(0.8);
-  transition: transform var(--muse-dur-med) var(--muse-ease-in), opacity var(--muse-dur-med) var(--muse-ease-in), visibility var(--muse-dur-med) var(--muse-ease-in);
-}
-html body:not(.muse-generating) #mes_stop {
-  display: none;
-}
-html body #mes_stop {
-  flex: 0 0 36px;
-  width: 36px;
-  min-width: 36px;
-  height: 36px;
-  min-height: 36px;
-  border-radius: 50%;
-  background-color: var(--muse-stop-bg);
-  color: var(--muse-send-arrow);
-  font-size: 0;
-  line-height: 0;
-  border: none;
-  box-shadow: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0;
-  cursor: pointer;
-  position: relative;
-  transition: transform var(--muse-dur-fast) var(--muse-ease-press);
-}
-html body #mes_stop > i,
-html body #mes_stop > .fa-solid,
-html body #mes_stop > .fa {
-  display: none;
-}
-html body #mes_stop::after {
-  content: "";
-  width: 14px;
-  height: 14px;
-  background-color: var(--muse-send-arrow);
-  border-radius: 2px;
-  display: block;
-}
-html body #mes_stop:active {
-  transform: scale(0.92);
+html.gpt-theme body #top-bar button:hover {
+  background-color: var(--gpt-sidebar-hover);
 }
 
-/* §8 — Avatars (C10): shape only, never the image itself. */
-html body .avatar img,
-html body .mesAvatarWrapper .avatar img {
-  border-radius: var(--muse-avatar-radius);
-  object-fit: cover;
+/* §4b — Drawer entry strip (C9): white bar, black text, hairline bottom border,
+   active tab gets a 2px black underline (JS adds .gpt-active to the open drawer). */
+html.gpt-theme body #top-settings-holder {
+  background-color: var(--gpt-page);
+  border-bottom: 1px solid var(--gpt-hairline);
+  display: flex;
+  overflow-x: auto;
+  scrollbar-width: none;
 }
-html body .mesAvatarWrapper .avatar img {
-  width: 40px;
-  height: 40px;
-}
-/* User messages carry no avatar (design 02 §3.3); assistant keeps the 40px one. */
-html body #chat > .mes[is_user="true"] .mesAvatarWrapper {
+html.gpt-theme body #top-settings-holder::-webkit-scrollbar {
   display: none;
 }
+html.gpt-theme body #top-settings-holder > .drawer {
+  flex: 0 0 auto;
+  background-color: var(--gpt-page);
+}
+html.gpt-theme body #top-settings-holder > .drawer > .drawer-toggle {
+  color: var(--gpt-text);
+  font-size: var(--gpt-font-small);
+  font-weight: 500;
+  padding: 10px 12px;
+  min-height: 44px;
+  border-bottom: 2px solid transparent;
+  background-color: transparent;
+}
+html.gpt-theme body #top-settings-holder > .drawer > .drawer-toggle:hover {
+  background-color: var(--gpt-sidebar-hover);
+}
+html.gpt-theme body #top-settings-holder > .drawer.gpt-active > .drawer-toggle {
+  border-bottom-color: var(--gpt-send);
+  color: var(--gpt-text);
+}
+html.gpt-theme body #top-settings-holder > .drawer > .drawer-toggle .drawer-icon {
+  color: var(--gpt-text);
+}
 
-/* §9 — Sidebar (C1). JS-built #muse-sidebar, body-level fixed layer.
-   Desktop >= 1025px and iPad 701–1024px: persistent 280px.
-   Phone <= 700px: floating min(80vw, 340px) + scrim, slides in with M1/M2.
-   Promotion-hint place 1 of 4: the sidebar, only while .muse-animating
-   (JS adds it around open/close and removes it after). */
-html body #muse-sidebar {
+/* §5 — Sidebar (C1, JS-built #gpt-sidebar): 260px pale-gray column.
+   Desktop/iPad: persistent. Phone: overlay drawer at 82% width + scrim. */
+html.gpt-theme body #gpt-sidebar {
   position: fixed;
   left: 0;
   top: 0;
   bottom: 0;
-  width: 280px;
-  background-color: var(--muse-surface);
-  border-right: 1px solid var(--muse-separator);
-  box-shadow: none;
+  width: var(--gpt-sidebar-w);
+  background-color: var(--gpt-sidebar);
   z-index: 40;
   display: flex;
   flex-direction: column;
-  padding-left: 16px;
-  padding-right: 16px;
-  padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px));
-  transition: transform var(--muse-dur-open) var(--muse-ease-out);
+  padding: 12px 16px calc(16px + env(safe-area-inset-bottom, 0px));
+  transition: transform 250ms ease-in;
 }
-html body #muse-sidebar.muse-animating {
+html.gpt-theme body #gpt-sidebar.gpt-animating {
   will-change: transform;
 }
-html body.muse-sidebar-collapsed #muse-sidebar {
-  transform: translateX(-102%);
-  transition: transform var(--muse-dur-slow) var(--muse-ease-in);
-}
-html body #muse-sidebar .muse-sidebar-brand {
+html.gpt-theme body #gpt-sidebar .gpt-sidebar-new {
   flex: 0 0 auto;
-  height: 56px;
+  width: 100%;
+  height: 40px;
+  border-radius: var(--gpt-radius-pill);
+  border: 0;
+  background-color: var(--gpt-send);
+  color: var(--gpt-send-arrow);
+  font-size: var(--gpt-font-small);
+  font-weight: 600;
+  cursor: pointer;
   display: flex;
   align-items: center;
-  padding: 0 8px;
-  font-size: 28px;
-  font-weight: 700;
-  line-height: 1.25;
-  color: var(--muse-text);
-  letter-spacing: 0;
+  justify-content: center;
+  gap: 8px;
+  margin-bottom: 12px;
 }
-html body #muse-sidebar .muse-sidebar-nav {
+html.gpt-theme body #gpt-sidebar .gpt-sidebar-new:hover {
+  opacity: 0.85;
+}
+html.gpt-theme body #gpt-sidebar .gpt-sidebar-nav {
   flex: 1 1 auto;
   overflow-y: auto;
-  overscroll-behavior: contain;
-  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
 }
-html body #muse-sidebar .muse-sidebar-group-label {
-  font-size: 13px;
-  font-weight: 600;
-  line-height: 28px;
-  color: var(--muse-secondary);
-  padding: 16px 12px 8px;
-}
-html body #muse-sidebar .muse-sidebar-group-note {
-  font-size: 15px;
-  font-weight: 400;
-  line-height: 1.4;
-  color: var(--muse-secondary);
-  padding: 0 12px 8px;
-}
-html body #muse-sidebar .muse-sidebar-item {
+html.gpt-theme body #gpt-sidebar .gpt-sidebar-item {
   display: flex;
   align-items: center;
+  gap: 10px;
   width: 100%;
-  height: 52px;
-  padding: 0 12px;
-  gap: 12px;
-  border: none;
-  border-radius: 16px;
+  min-height: 40px;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 10px;
   background-color: transparent;
-  color: var(--muse-text);
-  font-family: var(--muse-font);
-  font-size: 17px;
-  font-weight: 400;
+  color: var(--gpt-text);
+  font-size: var(--gpt-font-small);
+  font-weight: 500;
   text-align: left;
   cursor: pointer;
-  box-sizing: border-box;
-  margin-bottom: 4px;
-  transition: transform var(--muse-dur-fast) var(--muse-ease-press);
 }
-html body #muse-sidebar .muse-sidebar-item svg {
+html.gpt-theme body #gpt-sidebar .gpt-sidebar-item:hover {
+  background-color: var(--gpt-sidebar-hover);
+}
+html.gpt-theme body #gpt-sidebar .gpt-sidebar-item.gpt-active {
+  background-color: var(--gpt-sidebar-active);
+}
+html.gpt-theme body #gpt-sidebar .gpt-sidebar-item svg {
   flex: 0 0 auto;
-  width: 24px;
-  height: 24px;
 }
-html body #muse-sidebar .muse-sidebar-item span {
+html.gpt-theme body #gpt-sidebar .gpt-sidebar-bottom {
+  flex: 0 0 auto;
+  border-top: 1px solid var(--gpt-hairline);
+  padding-top: 12px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+html.gpt-theme body #gpt-sidebar .gpt-sidebar-user {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1 1 auto;
+  min-width: 0;
+  border: 0;
+  background-color: transparent;
+  padding: 4px;
+  border-radius: 10px;
+  cursor: pointer;
+  text-align: left;
+}
+html.gpt-theme body #gpt-sidebar .gpt-sidebar-user:hover {
+  background-color: var(--gpt-sidebar-hover);
+}
+html.gpt-theme body #gpt-sidebar .gpt-sidebar-avatar {
+  flex: 0 0 auto;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background-color: var(--gpt-bubble-user);
+  color: var(--gpt-text);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: var(--gpt-font-small);
+  font-weight: 600;
+  overflow: hidden;
+}
+html.gpt-theme body #gpt-sidebar .gpt-sidebar-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+html.gpt-theme body #gpt-sidebar .gpt-sidebar-name {
+  flex: 1 1 auto;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  color: var(--gpt-text);
+  font-size: var(--gpt-font-small);
+  font-weight: 500;
 }
-html body #muse-sidebar .muse-sidebar-item.muse-active {
-  background-color: var(--muse-active-pill);
-  border-radius: var(--muse-nav-radius);
-  font-weight: 600;
-}
-html body #muse-sidebar .muse-sidebar-item:active {
-  transform: scale(0.98);
-}
-html body #muse-sidebar .muse-sidebar-separator {
-  height: 1px;
-  background-color: var(--muse-separator);
-  margin: 16px 0;
-  border: none;
-}
-html body #muse-sidebar .muse-sidebar-bottom {
+html.gpt-theme body #gpt-sidebar .gpt-sidebar-gear {
   flex: 0 0 auto;
-  height: 64px;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 50%;
+  background-color: transparent;
+  color: var(--gpt-text);
+  cursor: pointer;
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding-top: 12px;
-  padding-bottom: 12px;
-  box-sizing: border-box;
-}
-html body #muse-sidebar .muse-sidebar-round-btn {
-  flex: 0 0 auto;
-  width: 44px;
-  height: 44px;
-  border-radius: 50%;
-  border: 1px solid var(--muse-track);
-  background-color: var(--muse-surface);
-  color: var(--muse-icon);
-  display: inline-flex;
-  align-items: center;
   justify-content: center;
-  cursor: pointer;
-  padding: 0;
-  transition: transform var(--muse-dur-fast) var(--muse-ease-press);
 }
-html body #muse-sidebar .muse-sidebar-round-btn:active {
-  transform: scale(0.92);
-  background-color: var(--muse-active-pill);
+html.gpt-theme body #gpt-sidebar .gpt-sidebar-gear:hover {
+  background-color: var(--gpt-sidebar-hover);
 }
-html body #muse-sidebar .muse-sidebar-search-pill {
-  flex: 1 1 auto;
-  height: 44px;
-  border-radius: var(--muse-pill-radius);
-  border: 1px solid var(--muse-track);
-  background-color: var(--muse-surface);
-  color: var(--muse-secondary);
-  font-family: var(--muse-font);
-  font-size: 17px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  padding: 0 12px;
-  transition: transform var(--muse-dur-fast) var(--muse-ease-press);
-}
-html body #muse-sidebar .muse-sidebar-search-pill:active {
-  transform: scale(0.96);
-}
-/* Phone floating sidebar + scrim (M1–M4). */
-html body #muse-scrim {
-  position: fixed;
-  inset: 0;
-  z-index: 50;
-  background-color: var(--muse-scrim);
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity var(--muse-dur-med) var(--muse-ease-in);
-}
-html body #muse-scrim.muse-open {
-  opacity: 1;
-  pointer-events: auto;
-  transition: opacity var(--muse-dur-slow) var(--muse-ease-out);
-}
-/* Promotion-hint place 4 of 4: the mobile floating layer (scrim), only
-   while .muse-animating. */
-html body #muse-scrim.muse-animating {
-  will-change: opacity;
+/* Phone overlay: sidebar slides in from the left; scrim dims the rest. */
+html.gpt-theme body #gpt-scrim {
+  display: none;
 }
 @media (max-width: 700px) {
-  html body #muse-sidebar {
-    width: min(80vw, 340px);
-    border-right: none;
-    border-top-right-radius: var(--muse-card-radius);
-    border-bottom-right-radius: var(--muse-card-radius);
-    box-shadow: var(--muse-shadow-popup);
+  html.gpt-theme body #gpt-sidebar {
+    width: 82%;
+    max-width: 340px;
     z-index: 60;
     transform: translateX(-102%);
-    transition: transform var(--muse-dur-slow) var(--muse-ease-in);
+    transition: transform 250ms ease-in;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.12);
   }
-  html body #muse-sidebar.muse-open {
+  html.gpt-theme body.gpt-sidebar-open #gpt-sidebar {
     transform: translateX(0);
-    transition: transform var(--muse-dur-open) var(--muse-ease-out);
+    transition: transform 300ms ease-out;
   }
-  html body.muse-sidebar-collapsed #muse-sidebar:not(.muse-open) {
-    transform: translateX(-102%);
-  }
-}
-@media (hover: hover) and (pointer: fine) {
-  html body #muse-sidebar .muse-sidebar-item:hover {
-    background-color: var(--muse-bg);
-  }
-  html body #muse-sidebar .muse-sidebar-item.muse-active:hover {
-    background-color: var(--muse-active-pill);
-  }
-  html body #send_but:hover {
-    background-color: var(--muse-send-bg-hover);
-  }
-}
-
-/* §10 — Second-column panels (C1/C7): native .drawer-content, docked as a
-   fixed 360px second column at left:280px, top:measured top-bar height.
-   Never inside #top-settings-holder as a layout parent — position:fixed
-   lifts the panel out of any ancestor clipping. Only open drawers are
-   touched; closed drawers keep TT's own hiding. Phone: floating panel. */
-html body #top-settings-holder > .drawer > .drawer-content.openDrawer {
-  position: fixed;
-  left: 280px;
-  top: var(--muse-topbar-h, 56px);
-  bottom: 0;
-  width: 360px;
-  max-width: 360px;
-  background-color: var(--muse-surface);
-  border-right: 1px solid var(--muse-separator);
-  box-shadow: var(--muse-shadow-card);
-  z-index: 30;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  border-radius: 0;
-}
-html body.muse-sidebar-collapsed #top-settings-holder > .drawer > .drawer-content.openDrawer {
-  left: 0;
-}
-@media (max-width: 700px) {
-  html body #top-settings-holder > .drawer > .drawer-content.openDrawer {
-    left: 0;
-    width: min(92vw, 420px);
-    max-width: min(92vw, 420px);
-  }
-}
-@keyframes muse-tabbar-in {
-  from {
+  html.gpt-theme body #gpt-scrim {
+    display: block;
+    position: fixed;
+    inset: 0;
+    background-color: rgba(0, 0, 0, 0.4);
+    z-index: 55;
     opacity: 0;
-    transform: translateX(-50%) translateY(12px);
+    pointer-events: none;
+    transition: opacity 200ms ease-in;
   }
-  to {
+  html.gpt-theme body.gpt-sidebar-open #gpt-scrim {
     opacity: 1;
-    transform: translateX(-50%) translateY(0);
+    pointer-events: auto;
+    transition: opacity 250ms ease-out;
+  }
+  html.gpt-theme body #gpt-scrim.gpt-animating {
+    will-change: opacity;
   }
 }
-@keyframes muse-panel-in {
-  from {
-    transform: translateX(-100%);
-  }
-  to {
-    transform: translateX(0);
-  }
-}
-/* M5: the panel slides in from behind the sidebar (its own width left,
-   z 30 < sidebar 40) over 300ms ease-out when .openDrawer is added. */
-html body #top-settings-holder > .drawer > .drawer-content.openDrawer {
-  animation: muse-panel-in var(--muse-dur-open) var(--muse-ease-out);
-}
-/* Promotion-hint place 2 of 4: the open panel, only while
-   .muse-panel-animating (JS adds it on open and removes it 400ms later). */
-html body #top-settings-holder > .drawer > .drawer-content.muse-panel-animating {
-  will-change: transform;
-}
-/* Panel internals: white cards, hairline separators, list rows. */
-html body #top-settings-holder > .drawer > .drawer-content .inline-drawer-content {
-  background-color: var(--muse-surface);
-}
-html body #user-settings-block {
-  background-color: var(--muse-bg);
-}
-html body #user-settings-block .inline-drawer-content {
-  background-color: var(--muse-surface);
-  border-radius: var(--muse-card-radius);
-}
-
-/* §11 — Floating pill tab bar (C6). JS-built fixed pill, 60px high,
-   bottom 12px + safe area, 5 slots. Active slot = gray pill (M10 uses a
-   moving indicator pill in JS; the CSS active state is the same pill).
-   Keyboard: JS adds .muse-keyboard-hidden (M9). */
-html body #muse-tabbar {
-  position: fixed;
-  left: 50%;
-  bottom: var(--muse-tabbar-bottom);
-  transform: translateX(-50%);
-  width: min(560px, calc(100vw - 32px));
-  height: 60px;
-  border-radius: 30px;
-  background-color: var(--muse-surface);
-  border: 1px solid rgba(0, 0, 0, 0.06);
-  box-shadow: var(--muse-shadow-bar);
-  z-index: 40;
-  display: flex;
-  align-items: center;
-  justify-content: space-evenly;
-  padding: 0 8px;
-  box-sizing: border-box;
-  transition: transform var(--muse-dur-med) var(--muse-ease-out), opacity var(--muse-dur-med) var(--muse-ease-out), visibility 0s;
-}
-/* M8: first appearance, 250ms ease-out, once (not when disabled). */
-html body:not(.muse-hide-tabbar) #muse-tabbar {
-  animation: muse-tabbar-in var(--muse-dur-slow) var(--muse-ease-out);
-}
-html body #muse-tabbar.muse-tabbar-hidden,
-html body.muse-hide-tabbar #muse-tabbar {
-  transform: translateX(-50%) translateY(120%);
-  opacity: 0;
-  pointer-events: none;
-  visibility: hidden;
-  transition: transform var(--muse-dur-med) var(--muse-ease-in), opacity var(--muse-dur-med) var(--muse-ease-in), visibility 0s linear var(--muse-dur-med);
-}
-html body #muse-tabbar.muse-keyboard-hidden {
-  transform: translateX(-50%) translateY(120%);
-  opacity: 0;
-  pointer-events: none;
-  visibility: hidden;
-  transition: transform var(--muse-dur-med) var(--muse-ease-in), opacity var(--muse-dur-med) var(--muse-ease-in), visibility 0s linear var(--muse-dur-med);
-}
-html body #muse-tabbar .muse-tabbar-slot {
-  flex: 1 1 0;
-  min-width: 0;
-  height: 60px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background-color: transparent;
-  border: none;
-  padding: 0;
-  cursor: pointer;
-  transition: transform var(--muse-dur-fast) var(--muse-ease-press);
-}
-html body #muse-tabbar .muse-tabbar-slot:active {
-  transform: scale(0.94);
-}
-html body #muse-tabbar .muse-tabbar-slot .muse-tabbar-pill {
-  width: 56px;
-  height: 40px;
-  border-radius: var(--muse-slot-radius);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--muse-icon);
-  transition: transform var(--muse-dur-slow) var(--muse-ease-out);
-}
-html body #muse-tabbar .muse-tabbar-slot svg {
-  width: 28px;
-  height: 28px;
-  display: block;
-}
-html body #muse-tabbar .muse-tabbar-slot.muse-active .muse-tabbar-pill {
-  background-color: var(--muse-active-pill);
-}
-@media (max-width: 700px) {
-  html body #muse-tabbar {
-    width: calc(100% - 32px);
-  }
-}
-/* Desktop / iPad: the persistent 280px sidebar shifts the chat column
-   right, so the bar is centred in the column (viewport centre + 140px)
-   and sized against the column width, not the viewport. Collapsed sidebar
-   restores plain viewport centring. */
-@media (min-width: 701px) {
-  html body #muse-tabbar {
-    left: calc(50% + 140px);
-    width: min(560px, calc(100vw - 280px - 32px));
-  }
-  html body.muse-sidebar-collapsed #muse-tabbar {
-    left: 50%;
-    width: min(560px, calc(100vw - 32px));
-  }
-}
-
-/* §12 — Extension settings panel (C7). JS-built overlay styled as the
-   Muse settings page: gray background, white 24px cards. */
-html body #muse-settings-overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 70;
-  background-color: var(--muse-bg);
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  visibility: hidden;
-  opacity: 0;
-  transition: opacity var(--muse-dur-med) var(--muse-ease-in), visibility 0s linear var(--muse-dur-med);
-}
-html body #muse-settings-overlay.muse-open {
-  visibility: visible;
-  opacity: 1;
-  transition: opacity var(--muse-dur-slow) var(--muse-ease-out);
-}
-html body #muse-settings-overlay .muse-settings-inner {
-  transform: translateY(8px) scale(0.98);
-  transition: transform var(--muse-dur-med) var(--muse-ease-in);
-}
-html body #muse-settings-overlay.muse-open .muse-settings-inner {
-  transform: translateY(0) scale(1);
-  transition: transform var(--muse-dur-slow) var(--muse-ease-out);
-}
-html body #muse-settings-overlay .muse-settings-inner {
-  max-width: 640px;
-  margin: 0 auto;
-  padding: 16px 20px calc(32px + env(safe-area-inset-bottom, 0px));
-  box-sizing: border-box;
-}
-html body #muse-settings-overlay .muse-settings-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin: 16px 0 24px;
-}
-html body #muse-settings-overlay .muse-settings-title {
-  font-size: 34px;
-  font-weight: 700;
-  line-height: 1.18;
-  color: var(--muse-text);
-  margin: 0;
-}
-html body #muse-settings-overlay .muse-settings-close {
+/* Hamburger injected by JS as the first child of #top-bar. */
+html.gpt-theme body #gpt-hamburger {
   flex: 0 0 auto;
-  width: 44px;
-  height: 44px;
+  width: 40px;
+  height: 40px;
   border-radius: 50%;
-  border: 1px solid var(--muse-track);
-  background-color: var(--muse-surface);
-  color: var(--muse-icon);
+  border: 0;
+  background-color: transparent;
+  color: var(--gpt-text);
   display: inline-flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
   padding: 0;
-  transition: transform var(--muse-dur-fast) var(--muse-ease-press);
 }
-html body #muse-settings-overlay .muse-settings-close:active {
-  transform: scale(0.92);
-  background-color: var(--muse-active-pill);
+html.gpt-theme body #gpt-hamburger:hover {
+  background-color: var(--gpt-sidebar-hover);
 }
-html body #muse-settings-overlay .muse-settings-card {
-  background-color: var(--muse-surface);
-  border-radius: var(--muse-card-radius);
-  box-shadow: var(--muse-shadow-card);
+/* Drawer-bar mode fallback (iOS 27.1+): no #top-bar exists, hamburger floats top-left. */
+html.gpt-theme body #gpt-hamburger.gpt-hamburger-floating {
+  position: fixed;
+  top: calc(12px + env(safe-area-inset-top, 0px));
+  left: 12px;
+  z-index: 45;
+  background-color: var(--gpt-page);
+  border: 1px solid var(--gpt-hairline);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.12);
+}
+
+/* §6 — Chat surface (C2/C3/C4): white page, centred 768px column,
+   user bubble pale gray right, assistant plain on white. */
+html.gpt-theme body #chat {
+  background-color: var(--gpt-page);
+  padding-bottom: calc(var(--gpt-composer-h) + 24px);
+}
+html.gpt-theme body #chat > .mes,
+html.gpt-theme body #chat > .welcomePanel {
+  max-width: var(--gpt-maxw-chat);
+  margin-left: auto;
+  margin-right: auto;
+  padding-left: 16px;
+  padding-right: 16px;
+}
+html.gpt-theme body #chat > .mes {
+  background-color: transparent;
+  margin-top: 12px;
+  margin-bottom: 12px;
+}
+html.gpt-theme body #chat > .mes .mes_block {
+  color: var(--gpt-text);
+  font-size: var(--gpt-font-body);
+  line-height: 1.6;
+}
+html.gpt-theme body #chat > .mes[is_user="true"] .mes_block {
+  background-color: var(--gpt-bubble-user);
+  border: 0;
+  border-radius: var(--gpt-radius-bubble);
+  padding: 12px 16px;
+  margin-left: auto;
+  width: fit-content;
+  max-width: 78%;
+  box-shadow: none;
+}
+html.gpt-theme body #chat > .mes[is_user="true"] .mes_block a {
+  color: var(--gpt-text);
+}
+html.gpt-theme body #chat > .mes[is_user="false"] .mes_block {
+  background-color: transparent;
+  background-image: none;
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+  box-shadow: none;
+}
+html.gpt-theme body #chat > .mes .mes_text {
+  color: var(--gpt-text);
+}
+html.gpt-theme body #chat > .mes .mes_text a {
+  color: var(--gpt-text);
+}
+/* Code inside messages: inline pale gray, blocks bubble gray. */
+html.gpt-theme body #chat > .mes .mes_text code {
+  background-color: var(--gpt-code);
+  border-radius: 6px;
+  padding: 1px 5px;
+  color: var(--gpt-text);
+}
+html.gpt-theme body #chat > .mes .mes_text pre {
+  background-color: var(--gpt-code-block);
+  border: 0;
+  border-radius: var(--gpt-radius-card);
+  padding: 12px 14px;
+}
+html.gpt-theme body #chat > .mes .mes_text pre code {
+  background-color: transparent;
+  padding: 0;
+}
+/* Welcome panel (C20): white, hairline border, pill buttons. */
+html.gpt-theme body #chat > .welcomePanel {
+  background-color: var(--gpt-page);
+  border: 1px solid var(--gpt-hairline);
+  border-radius: var(--gpt-radius-card);
+  color: var(--gpt-text);
+}
+html.gpt-theme body #chat > .welcomePanel button,
+html.gpt-theme body #chat > .welcomePanel .menu_button {
+  background-color: var(--gpt-page);
+  border: 1px solid var(--gpt-hairline);
+  color: var(--gpt-text);
+  border-radius: var(--gpt-radius-pill);
+}
+html.gpt-theme body #chat > .welcomePanel button:hover,
+html.gpt-theme body #chat > .welcomePanel .menu_button:hover {
+  background-color: var(--gpt-sidebar-hover);
+}
+/* Neutralizer classes (JS adds them by computed style, never by guessed
+   selectors): dark strips inside #chat and dark/red surfaces inside drawers. */
+html.gpt-theme body .gpt-darkstrip {
+  background-color: var(--gpt-page);
+  background-image: none;
+  color: var(--gpt-text);
+  border-top: 1px solid var(--gpt-hairline);
+}
+html.gpt-theme body .gpt-lighten {
+  background-color: var(--gpt-page);
+  background-image: none;
+  color: var(--gpt-text);
+  border-color: var(--gpt-hairline);
+}
+
+/* §7 — Composer + send/stop (C5/C6/C7): white pill, hairline border,
+   black round send button + white up arrow, shown only with text. */
+html.gpt-theme body #form_sheld {
+  background-color: var(--gpt-page);
+}
+html.gpt-theme body #send_form {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  min-height: 52px;
+  background-color: var(--gpt-composer);
+  border: 1px solid var(--gpt-hairline);
+  border-radius: var(--gpt-radius-pill);
+  padding: 8px 8px 8px 16px;
+  margin: 8px 12px calc(12px + env(safe-area-inset-bottom, 0px));
+}
+html.gpt-theme body #send_form:focus-within {
+  border-color: rgba(0, 0, 0, 0.2);
+}
+html.gpt-theme body #send_form #leftSendForm {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+html.gpt-theme body #send_form #rightSendForm {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+html.gpt-theme body #send_textarea {
+  width: 100%;
+  max-height: 160px;
+  overflow-y: auto;
+  background-color: transparent;
+  border: 0;
+  box-shadow: none;
+  color: var(--gpt-text);
+  font-family: var(--gpt-font);
+  font-size: 17px;
+  line-height: 1.5;
+  resize: none;
+  outline: none;
+  padding: 0;
+}
+html.gpt-theme body #send_textarea::placeholder {
+  color: var(--gpt-text-3);
+}
+/* Send button: 36px black circle, white up arrow (SVG background on ::after;
+   the native Font Awesome glyph is hidden, the button itself is untouched —
+   native send logic stays exactly as the host wrote it). */
+html.gpt-theme body #send_but {
+  width: 36px;
+  height: 36px;
+  min-width: 36px;
+  min-height: 36px;
+  flex: 0 0 36px;
+  border-radius: 50%;
+  border: 0;
+  background-color: var(--gpt-send);
+  color: var(--gpt-send-arrow);
+  font-size: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+  opacity: 1;
+  transition: opacity 150ms ease-out;
+}
+html.gpt-theme body #send_but i,
+html.gpt-theme body #send_but .fa-solid,
+html.gpt-theme body #send_but .fa,
+html.gpt-theme body #send_but svg {
+  display: none;
+}
+html.gpt-theme body #send_but::after {
+  content: "";
+  display: block;
+  width: 20px;
+  height: 20px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23FFFFFF' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 19V5M5 12l7-7 7 7'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: contain;
+}
+html.gpt-theme body #send_but:hover {
+  opacity: 0.85;
+}
+html.gpt-theme body #send_but:active {
+  opacity: 0.7;
+}
+/* Empty input: send button fades out (opacity, not display — no layout shift).
+   Generating: send button is replaced by the stop button (v2 lesson: hide
+   #mes_stop when idle, or the two buttons sit side by side). */
+html.gpt-theme body:not(.gpt-has-text) #send_but {
+  opacity: 0;
+  pointer-events: none;
+}
+html.gpt-theme body.gpt-generating #send_but {
+  display: none;
+}
+html.gpt-theme body #mes_stop {
+  width: 36px;
+  height: 36px;
+  min-width: 36px;
+  min-height: 36px;
+  flex: 0 0 36px;
+  border-radius: 50%;
+  border: 0;
+  background-color: var(--gpt-stop);
+  color: var(--gpt-text);
+  font-size: 0;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+}
+html.gpt-theme body #mes_stop i,
+html.gpt-theme body #mes_stop .fa-solid,
+html.gpt-theme body #mes_stop .fa,
+html.gpt-theme body #mes_stop svg {
+  display: none;
+}
+html.gpt-theme body #mes_stop::after {
+  content: "";
+  display: block;
+  width: 12px;
+  height: 12px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Crect x='1' y='1' width='10' height='10' rx='2' fill='%230D0D0D'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: contain;
+}
+html.gpt-theme body:not(.gpt-generating) #mes_stop {
+  display: none;
+}
+html.gpt-theme body.gpt-generating #mes_stop {
+  display: inline-flex;
+}
+html.gpt-theme body #mes_stop:hover {
+  opacity: 0.85;
+}
+
+/* §8 — Drawers (C10–C18, D2 panel layer): every verified content panel id
+   gets the light treatment; outer .drawer / .drawer-content are covered
+   generically so Dark Lite colors cannot leak through unstyled. */
+html.gpt-theme body .drawer {
+  background-color: var(--gpt-page);
+}
+html.gpt-theme body .drawer-content {
+  background-color: var(--gpt-page);
+  color: var(--gpt-text);
+}
+html.gpt-theme body .drawer-content.openDrawer {
+  background-color: var(--gpt-page);
+  color: var(--gpt-text);
+}
+/* Shared panel rules, one list for all nine verified panels. */
+html.gpt-theme body :is(#left-nav-panel, #rm_api_block, #AdvancedFormatting, #WorldInfo, #Backgrounds, #rm_extensions_block, #right-nav-panel, #PersonaManagement, #user-settings-block) {
+  background-color: var(--gpt-page);
+  color: var(--gpt-text);
+}
+html.gpt-theme body :is(#left-nav-panel, #rm_api_block, #AdvancedFormatting, #WorldInfo, #Backgrounds, #rm_extensions_block, #right-nav-panel, #PersonaManagement, #user-settings-block) h1,
+html.gpt-theme body :is(#left-nav-panel, #rm_api_block, #AdvancedFormatting, #WorldInfo, #Backgrounds, #rm_extensions_block, #right-nav-panel, #PersonaManagement, #user-settings-block) h2,
+html.gpt-theme body :is(#left-nav-panel, #rm_api_block, #AdvancedFormatting, #WorldInfo, #Backgrounds, #rm_extensions_block, #right-nav-panel, #PersonaManagement, #user-settings-block) h3,
+html.gpt-theme body :is(#left-nav-panel, #rm_api_block, #AdvancedFormatting, #WorldInfo, #Backgrounds, #rm_extensions_block, #right-nav-panel, #PersonaManagement, #user-settings-block) h4 {
+  color: var(--gpt-text);
+}
+html.gpt-theme body :is(#left-nav-panel, #rm_api_block, #AdvancedFormatting, #WorldInfo, #Backgrounds, #rm_extensions_block, #right-nav-panel, #PersonaManagement, #user-settings-block) a {
+  color: var(--gpt-text);
+}
+html.gpt-theme body :is(#left-nav-panel, #rm_api_block, #AdvancedFormatting, #WorldInfo, #Backgrounds, #rm_extensions_block, #right-nav-panel, #PersonaManagement, #user-settings-block) input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]),
+html.gpt-theme body :is(#left-nav-panel, #rm_api_block, #AdvancedFormatting, #WorldInfo, #Backgrounds, #rm_extensions_block, #right-nav-panel, #PersonaManagement, #user-settings-block) select,
+html.gpt-theme body :is(#left-nav-panel, #rm_api_block, #AdvancedFormatting, #WorldInfo, #Backgrounds, #rm_extensions_block, #right-nav-panel, #PersonaManagement, #user-settings-block) textarea {
+  background-color: var(--gpt-page);
+  color: var(--gpt-text);
+  border: 1px solid var(--gpt-hairline);
+  border-radius: var(--gpt-radius-btn);
+  font-size: 16px;
+  padding: 8px 10px;
+}
+html.gpt-theme body :is(#left-nav-panel, #rm_api_block, #AdvancedFormatting, #WorldInfo, #Backgrounds, #rm_extensions_block, #right-nav-panel, #PersonaManagement, #user-settings-block) input::placeholder,
+html.gpt-theme body :is(#left-nav-panel, #rm_api_block, #AdvancedFormatting, #WorldInfo, #Backgrounds, #rm_extensions_block, #right-nav-panel, #PersonaManagement, #user-settings-block) textarea::placeholder {
+  color: var(--gpt-text-3);
+}
+html.gpt-theme body :is(#left-nav-panel, #rm_api_block, #AdvancedFormatting, #WorldInfo, #Backgrounds, #rm_extensions_block, #right-nav-panel, #PersonaManagement, #user-settings-block) button,
+html.gpt-theme body :is(#left-nav-panel, #rm_api_block, #AdvancedFormatting, #WorldInfo, #Backgrounds, #rm_extensions_block, #right-nav-panel, #PersonaManagement, #user-settings-block) .menu_button,
+html.gpt-theme body :is(#left-nav-panel, #rm_api_block, #AdvancedFormatting, #WorldInfo, #Backgrounds, #rm_extensions_block, #right-nav-panel, #PersonaManagement, #user-settings-block) input[type="button"],
+html.gpt-theme body :is(#left-nav-panel, #rm_api_block, #AdvancedFormatting, #WorldInfo, #Backgrounds, #rm_extensions_block, #right-nav-panel, #PersonaManagement, #user-settings-block) input[type="submit"] {
+  background-color: var(--gpt-page);
+  color: var(--gpt-text);
+  border: 1px solid var(--gpt-hairline);
+  border-radius: var(--gpt-radius-btn);
+  font-size: var(--gpt-font-small);
+  padding: 8px 12px;
+}
+html.gpt-theme body :is(#left-nav-panel, #rm_api_block, #AdvancedFormatting, #WorldInfo, #Backgrounds, #rm_extensions_block, #right-nav-panel, #PersonaManagement, #user-settings-block) button:hover,
+html.gpt-theme body :is(#left-nav-panel, #rm_api_block, #AdvancedFormatting, #WorldInfo, #Backgrounds, #rm_extensions_block, #right-nav-panel, #PersonaManagement, #user-settings-block) .menu_button:hover {
+  background-color: var(--gpt-sidebar-hover);
+}
+/* Grouped rows inside drawers: white with hairline separators. */
+html.gpt-theme body .drawer-content .inline-drawer-content,
+html.gpt-theme body .drawer-content .inline-drawer {
+  background-color: var(--gpt-page);
+  color: var(--gpt-text);
+  border-bottom: 1px solid var(--gpt-hairline);
+}
+/* Character cards / background thumbnails: the images themselves are never
+   touched; only the card frame goes white (dark frames are caught by the JS
+   neutralizer — see §6 — because card classes are unverified). */
+/* Extension menu list rows. */
+html.gpt-theme body #extensionsMenu .list-group-item {
+  background-color: var(--gpt-page);
+  color: var(--gpt-text);
+  border-bottom: 1px solid var(--gpt-hairline);
+}
+
+/* §9 — Dialogs (C19): style the shell (dialog.popup), never the template fragments. */
+html.gpt-theme body dialog.popup {
+  background-color: var(--gpt-page);
+  color: var(--gpt-text);
+  border: 1px solid var(--gpt-hairline);
+  border-radius: var(--gpt-radius-card);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.12);
+}
+html.gpt-theme body dialog.popup .popup-content {
+  background-color: var(--gpt-page);
+  color: var(--gpt-text);
+}
+html.gpt-theme body dialog.popup .popup-button-ok {
+  background-color: var(--gpt-send);
+  color: var(--gpt-send-arrow);
+  border: 0;
+  border-radius: var(--gpt-radius-btn);
+}
+html.gpt-theme body dialog.popup .popup-button-cancel {
+  background-color: var(--gpt-page);
+  color: var(--gpt-text);
+  border: 1px solid var(--gpt-hairline);
+  border-radius: var(--gpt-radius-btn);
+}
+html.gpt-theme body dialog.popup .popup-button-ok:hover,
+html.gpt-theme body dialog.popup .popup-button-cancel:hover {
+  opacity: 0.85;
+}
+html.gpt-theme body dialog.popup input:not([type="checkbox"]):not([type="radio"]),
+html.gpt-theme body dialog.popup select,
+html.gpt-theme body dialog.popup textarea {
+  background-color: var(--gpt-page);
+  color: var(--gpt-text);
+  border: 1px solid var(--gpt-hairline);
+  border-radius: var(--gpt-radius-btn);
+  font-size: 16px;
+}
+
+/* §10 — Message actions + avatars (C22/C23). */
+html.gpt-theme body #chat > .mes .mes_buttons,
+html.gpt-theme body #chat > .mes .extraMesButtons,
+html.gpt-theme body #chat > .mes .mes_edit_buttons {
+  background-color: transparent;
+  color: var(--gpt-text-2);
+}
+html.gpt-theme body #chat > .mes .mes_buttons button,
+html.gpt-theme body #chat > .mes .extraMesButtons button,
+html.gpt-theme body #chat > .mes .mes_edit_buttons button {
+  color: var(--gpt-text-2);
+  min-width: 32px;
+  min-height: 32px;
+}
+html.gpt-theme body #chat > .mes .mes_buttons button:hover,
+html.gpt-theme body #chat > .mes .extraMesButtons button:hover,
+html.gpt-theme body #chat > .mes .mes_edit_buttons button:hover {
+  color: var(--gpt-text);
+}
+html.gpt-theme body #chat > .mes .swipes-counter {
+  color: var(--gpt-text-2);
+  font-size: var(--gpt-font-small);
+}
+html.gpt-theme body .mesAvatarWrapper .avatar img,
+html.gpt-theme body .avatar img {
+  border-radius: 50%;
+}
+
+/* §11 — Extension settings panel + toast (JS-built, C24). */
+html.gpt-theme body #gpt-settings-overlay {
+  position: fixed;
+  inset: 0;
+  background-color: rgba(0, 0, 0, 0.4);
+  z-index: 70;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  opacity: 1;
+  transition: opacity 200ms ease-out;
+}
+html.gpt-theme body #gpt-settings-overlay.gpt-closing {
+  opacity: 0;
+}
+html.gpt-theme body #gpt-settings-panel {
+  width: min(420px, 100%);
+  background-color: var(--gpt-page);
+  color: var(--gpt-text);
+  border: 1px solid var(--gpt-hairline);
+  border-radius: var(--gpt-radius-card);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.12);
   padding: 20px;
-  margin-bottom: 24px;
 }
-html body #muse-settings-overlay .muse-settings-card h2 {
-  font-size: 20px;
-  font-weight: 700;
-  line-height: 1.3;
-  color: var(--muse-text);
+html.gpt-theme body #gpt-settings-panel h2 {
   margin: 0 0 4px;
+  font-size: var(--gpt-font-title);
+  font-weight: 700;
+  color: var(--gpt-text);
 }
-html body #muse-settings-overlay .muse-settings-card p {
-  font-size: 15px;
-  font-weight: 400;
-  line-height: 1.4;
-  color: var(--muse-secondary);
+html.gpt-theme body #gpt-settings-panel .gpt-settings-sub {
   margin: 0 0 16px;
+  font-size: var(--gpt-font-small);
+  color: var(--gpt-text-2);
 }
-html body #muse-settings-overlay .muse-settings-row {
+html.gpt-theme body #gpt-settings-panel .gpt-settings-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
-  min-height: 56px;
-  padding: 4px 0;
+  gap: 12px;
+  min-height: 48px;
+  border-top: 1px solid var(--gpt-hairline);
 }
-html body #muse-settings-overlay .muse-settings-row + .muse-settings-row {
-  border-top: 1px solid var(--muse-separator);
+html.gpt-theme body #gpt-settings-panel .gpt-settings-row label {
+  font-size: var(--gpt-font-small);
+  color: var(--gpt-text);
 }
-html body #muse-settings-overlay .muse-settings-row-label {
-  font-size: 17px;
-  font-weight: 400;
-  color: var(--muse-text);
-}
-html body #muse-settings-overlay .muse-settings-row-label small {
-  display: block;
-  font-size: 15px;
-  color: var(--muse-secondary);
-  margin-top: 2px;
-}
-html body #muse-settings-overlay .muse-settings-link {
-  font-size: 17px;
-  color: var(--muse-blue-text);
-  background: none;
-  border: none;
-  padding: 0;
-  cursor: pointer;
-  font-family: var(--muse-font);
-}
-/* Segmented radius control (16 / 20 / 24). */
-html body #muse-settings-overlay .muse-segmented {
+html.gpt-theme body #gpt-settings-panel .gpt-settings-seg {
   display: flex;
-  background-color: var(--muse-active-pill);
-  border-radius: var(--muse-pill-radius);
-  padding: 2px;
-  gap: 2px;
+  gap: 4px;
 }
-html body #muse-settings-overlay .muse-segmented button {
+html.gpt-theme body #gpt-settings-panel .gpt-settings-seg button {
   min-width: 44px;
-  height: 32px;
-  border-radius: var(--muse-pill-radius);
-  border: none;
-  background-color: transparent;
-  color: var(--muse-text);
-  font-family: var(--muse-font);
-  font-size: 15px;
-  font-weight: 600;
-  padding: 0 12px;
+  min-height: 32px;
+  border-radius: var(--gpt-radius-btn);
+  border: 1px solid var(--gpt-hairline);
+  background-color: var(--gpt-page);
+  color: var(--gpt-text);
+  font-size: var(--gpt-font-small);
   cursor: pointer;
-  position: relative;
 }
-html body #muse-settings-overlay .muse-segmented button::before {
-  content: "";
-  position: absolute;
-  inset: -6px 0;
+html.gpt-theme body #gpt-settings-panel .gpt-settings-seg button.gpt-active {
+  background-color: var(--gpt-send);
+  color: var(--gpt-send-arrow);
+  border-color: var(--gpt-send);
 }
-html body #muse-settings-overlay .muse-segmented button[aria-pressed="true"] {
-  background-color: var(--muse-surface);
-  box-shadow: var(--muse-shadow-card);
+html.gpt-theme body #gpt-settings-panel .gpt-settings-close {
+  width: 100%;
+  height: 40px;
+  margin-top: 16px;
+  border-radius: var(--gpt-radius-pill);
+  border: 0;
+  background-color: var(--gpt-send);
+  color: var(--gpt-send-arrow);
+  font-size: var(--gpt-font-small);
+  font-weight: 600;
+  cursor: pointer;
 }
-
-/* §13 — Switches (C11). Extension-owned switches ONLY — TT native
-   switches are untouched (probe: no verified native switch selector). */
-html body .muse-switch {
-  flex: 0 0 auto;
+html.gpt-theme body #gpt-settings-panel input[type="checkbox"] {
   width: 51px;
   height: 31px;
-  border-radius: 999px;
-  border: none;
-  padding: 0;
-  background-color: var(--muse-track);
-  position: relative;
+  accent-color: var(--gpt-send);
   cursor: pointer;
 }
-html body .muse-switch::after {
-  content: "";
-  position: absolute;
-  top: 2px;
-  left: 2px;
-  width: 27px;
-  height: 27px;
-  border-radius: 50%;
-  background-color: var(--muse-surface);
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
-  transition: transform var(--muse-dur-med) var(--muse-ease-out);
-}
-html body .muse-switch[aria-checked="true"] {
-  background-color: var(--muse-green);
-}
-html body .muse-switch[aria-checked="true"]::after {
-  transform: translateX(20px);
-}
-html body .muse-switch:disabled {
-  opacity: 0.4;
-}
-html body .muse-switch::before {
-  content: "";
-  position: absolute;
-  inset: -7px -4px;
-}
-
-/* §15 — Popups (C8): style the dialog.popup shell + .popup-content,
-   never the template fragments inside. */
-@keyframes muse-popup-in {
-  from {
-    opacity: 0;
-    transform: translateY(8px) scale(0.98);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-}
-html body dialog.popup {
-  width: min(480px, calc(100vw - 40px));
-  max-width: min(480px, calc(100vw - 40px));
-  max-height: min(84vh, 640px);
-  max-height: min(84dvh, 640px);
-  animation: muse-popup-in var(--muse-dur-slow) var(--muse-ease-out);
-  background-color: var(--muse-surface);
-  border: none;
-  border-radius: var(--muse-card-radius);
-  box-shadow: var(--muse-shadow-popup);
-  padding: 24px;
-  color: var(--muse-text);
-  font-family: var(--muse-font);
-  box-sizing: border-box;
-}
-html body dialog.popup::backdrop {
-  background-color: var(--muse-scrim);
-}
-html body dialog.popup .popup-content {
-  max-height: min(84vh, 640px);
-  max-height: min(84dvh, 640px);
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  font-size: 17px;
-  line-height: 1.45;
-  color: var(--muse-text);
-}
-html body dialog.popup .popup-button-ok,
-html body dialog.popup .popup-button-cancel {
-  min-height: 50px;
-  border-radius: var(--muse-control-radius);
-  font-family: var(--muse-font);
-  font-size: 17px;
-  font-weight: 600;
-  cursor: pointer;
-  padding: 0 20px;
-  transition: transform var(--muse-dur-fast) var(--muse-ease-press);
-}
-html body dialog.popup .popup-button-ok {
-  background-color: var(--muse-blue-text);
-  color: var(--muse-surface);
-  border: none;
-}
-html body dialog.popup .popup-button-ok:active {
-  transform: scale(0.98);
-}
-html body dialog.popup .popup-button-cancel {
-  background-color: var(--muse-active-pill);
-  color: var(--muse-text);
-  border: none;
-}
-html body dialog.popup .popup-button-cancel:active {
-  transform: scale(0.98);
-}
-
-/* §16 — Toast (M15). */
-html body #muse-toast {
+html.gpt-theme body #gpt-toast {
   position: fixed;
   left: 50%;
-  bottom: calc(96px + env(safe-area-inset-bottom, 0px));
-  transform: translateX(-50%) translateY(12px);
-  background-color: var(--muse-text);
-  color: var(--muse-surface);
-  font-size: 15px;
-  font-weight: 600;
-  border-radius: var(--muse-pill-radius);
-  padding: 10px 18px;
+  bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%) translateY(8px);
+  background-color: var(--gpt-text);
+  color: var(--gpt-page);
+  font-size: var(--gpt-font-small);
+  padding: 10px 16px;
+  border-radius: var(--gpt-radius-pill);
   z-index: 80;
   opacity: 0;
   pointer-events: none;
-  transition: transform var(--muse-dur-med) var(--muse-ease-in), opacity var(--muse-dur-med) var(--muse-ease-in);
+  transition: opacity 250ms ease-out, transform 250ms ease-out;
   white-space: nowrap;
   max-width: calc(100vw - 32px);
   overflow: hidden;
   text-overflow: ellipsis;
 }
-html body #muse-toast.muse-show {
-  transform: translateX(-50%) translateY(0);
+html.gpt-theme body #gpt-toast.gpt-show {
   opacity: 1;
-  transition: transform var(--muse-dur-slow) var(--muse-ease-out), opacity var(--muse-dur-slow) var(--muse-ease-out);
+  transform: translateX(-50%) translateY(0);
 }
 
-/* §17 — Motion (M1–M19, design 03 §4.2). Transform / opacity only.
-   Keyframes: new message (M7). Promotion-hint place 3 of 4: the animating
-   new message only, while .muse-new is present (JS removes it on
-   animationend + a 380ms timeout fallback). */
-@keyframes muse-message-in {
+/* §12 — Motion (D5): transform / opacity only. Entry plays once (JS adds
+   .gpt-enter to brand-new .mes only; seen-set keyed by mesid).
+   will-change appears only here, on the three animated elements, while the
+   .gpt-animating / .gpt-enter class is present — never on containers.
+   Note: drawer panels are host-controlled (.openDrawer lifecycle); no
+   entrance animation is faked on them — animating transform on a host panel
+   would change the containing block of its fixed descendants. */
+@keyframes gpt-msg-in {
   from {
     opacity: 0;
-    transform: translateY(8px);
+    transform: translateY(4px);
   }
   to {
     opacity: 1;
     transform: translateY(0);
   }
 }
-html body #chat > .mes.muse-new {
-  animation: muse-message-in var(--muse-dur-message) var(--muse-ease-out);
-  will-change: transform, opacity;
+html.gpt-theme body #chat > .mes.gpt-enter {
+  animation: gpt-msg-in 280ms ease-out;
+  will-change: opacity, transform;
 }
-/* Scrim + sidebar slide use transitions (M1–M4) defined in §9. */
-/* Hover is fine-pointer only — no sticky hover on touch. */
-@media (hover: hover) and (pointer: fine) {
-  html body #muse-tabbar .muse-tabbar-slot:hover .muse-tabbar-pill {
-    background-color: var(--muse-bg);
-  }
-  html body #muse-tabbar .muse-tabbar-slot.muse-active:hover .muse-tabbar-pill {
-    background-color: var(--muse-active-pill);
-  }
-  html body #muse-hamburger:hover {
-    background-color: var(--muse-bg);
-  }
-}
-
-/* §18 — Reduced motion + the .muse-no-motion kill-switch (design 03 §4.5).
-   Either layer zeroes every transition and animation. */
+/* Kill switches: system reduced-motion, and the animations setting (body.gpt-no-motion). */
 @media (prefers-reduced-motion: reduce) {
-  html body *,
-  html body *::before,
-  html body *::after {
-    transition: none;
+  html.gpt-theme body #chat > .mes.gpt-enter,
+  html.gpt-theme body #gpt-sidebar,
+  html.gpt-theme body #gpt-scrim,
+  html.gpt-theme body #gpt-toast,
+  html.gpt-theme body #gpt-settings-overlay,
+  html.gpt-theme body #send_but {
     animation: none;
+    transition: none;
   }
 }
-html body.muse-no-motion *,
-html body.muse-no-motion *::before,
-html body.muse-no-motion *::after {
-  transition: none;
+html.gpt-theme body.gpt-no-motion #chat > .mes.gpt-enter,
+html.gpt-theme body.gpt-no-motion #gpt-sidebar,
+html.gpt-theme body.gpt-no-motion #gpt-scrim,
+html.gpt-theme body.gpt-no-motion #gpt-toast,
+html.gpt-theme body.gpt-no-motion #gpt-settings-overlay,
+html.gpt-theme body.gpt-no-motion #send_but {
   animation: none;
+  transition: none;
 }

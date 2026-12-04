@@ -73,3 +73,126 @@
 **Stage 4 结论：独立审计 F1–F29 全部处置（修 24 项、接受 2 项 F29g/F8、延期 4 项 M6/M10/M17/C13+C11），修复后 12 遍（27–38）通过。v2.0.0 可推送。**
 
 **仍待真机验收（不阻塞推送，见计划 §5.5 清单 ①–⑨）：** #top-bar 实高（JS 实测，fallback 56px）、viewport-fit、抽屉栏模式、#send_but 字形结构、#mes_stop 隐藏机制、#send_form 定位、iPad 行为、长聊天性能、avatar_style: 0 是否圆形、.mes 默认布局与用户头像隐藏效果、面板挂载点、原生开关/列表行。
+
+---
+
+# TT Tavern ChatGPT 主题 v3.0.0 — 审计日志（续）
+
+> **v3 作废声明：** v1.x（Claude 风）与 v2.0.0（Meta Muse 风）全部作废。以上第 1–38 遍是 v2 的审计记录，留作教训参考；v3 从零立项，计划见 `PROJECT_PLAN_V3.md`，设计见 `design/03-tokens-v3.md`、`design/04-screens-v3.md`。
+>
+> **用户立规矩（沿用）：“做完了要自查10遍以上并纠错”。** 本文件是自查的可验证记录：每遍有编号、视角、发现、修复。只写做过的遍数，不虚报。
+>
+> **透镜标注：** 每项重大决定后标注 `Jobs:` / `Karpathy:` / `Graham:`，见计划 §3。
+
+## Stage 2 设计审计（2026-12-05，设计交付物：`design/03-tokens-v3.md`、`design/04-screens-v3.md`）
+
+| 遍 | 视角 | 发现 | 修复 |
+|---|---|---|---|
+| 39 | Token vs 公开设计稿（任务 2.1） | 4 处 [E] 值与多份独立公开设计稿不一致：`--gpt-sidebar-hover` 应为 `#EFEFEF`（计划 `#ECECEC` 是激活值）；`--gpt-text-3` 应为 `#8F8F8F`（计划 `#8E8E93`）；`--gpt-code` 行内值应为 `#ECECEC`（计划 `#F4F4F4` 是代码块值）；`--gpt-text-2` / `--gpt-radius-card` / `--gpt-radius-btn` / `--gpt-sidebar-w` / `--gpt-maxw-chat` / `--gpt-composer` 证实 | 修正 3 处，6 处 [E]→[W]，记录于 `03-tokens-v3.md` §4.1；对比度 Python WCAG 重算：`#5D5D5D` 白底实测 6.58:1（计划 ≈7:1 为约数，仍通过） |
+| 40 | Token 数量（Jobs 透镜） | 计划 token 表 25 个，超 Jobs 上限 20 个 | 砍 4 项（独立边框色、禁用态色、卡片阴影、侧栏激活色）+ 6 项降格为 `var()` 别名；核心 token 恰好 20 个，见 `03-tokens-v3.md` §1 |
+| 41 | 组件清单完整性（任务 2.2） | 计划 §1.3 共 21 行 Before→After；初稿漏 C21 数据库助手黑条的“不得隐藏”要求 | 补齐 C1–C25（含删除项 C25），逐行对过计划 §1.3，无遗漏 |
+| 42 | 逐组件决策可执行性（任务 2.3） | 3 处“大概”：抽屉主按钮黑白区分、红条处理方式、气泡内链接色 | 主按钮无法区分主次时一律白底黑字（不猜）；红条/黑条改计算样式启发式兜底（不猜选择器）；气泡内链接黑字加下划线 |
+| 43 | 布局三档（任务 2.5） | 计划 §2.5 文字“桌面 ≥701px”与 iPad 档重叠 | 冻结为手机 ≤700px / iPad 701–1024px / 桌面 ≥1025px，记入设计文件 §3 与 token 文件 §4.5 |
+| 44 | 动效规格（任务 2.6） | 初稿 `will-change` 挂在容器上（v1 C1 根因） | 改为只在动画期间加 class、400ms 后摘；四处上限不变（侧栏/打开的面板/新消息/手机浮层） |
+| 45 | 跨文件一致性 | 5 处冲突：① token 文件写 `--gpt-send-disabled` 已砍但对照表仍提禁用灰钮；② 04 文件写抽屉面板宽 480px 但布局表写 min(480px, 90vw)；③ C6 写“禁用态即隐藏态”与 C7 的停止钮接替关系未写清；④ 03 文件称气泡最大宽 78% 移入布局规格但 04 布局表未列；⑤ 03 文件断点修正只在 §4.5 提了一次 | ① 对照表改“隐藏而非变灰”；② 统一为 iPad min(480px, 90vw）/ 桌面 480px；③ C6 补“生成中由 #mes_stop 接替”；④ 布局表补气泡最大宽 78%（手机档）与 C3 呼应；⑤ 04 文件 §3 顶部加断点修正声明 |
+| 46 | 门 1.5 自评（任务 2.8，Jobs/Karpathy/Graham 三透镜） | Jobs 检查单 5 项全过；Karpathy：新发明只有两处启发式，各有 fallback；Graham：延期项 4 项有书面落点 | 无修复；门 1.5 通过，进入 Stage 3 |
+| 47 | 设计冻结复核（任务 2.9） | 冻结后无口头改动；未决项 5 项（顶栏实高、输入框字号、4 个外层 id、黑条/红条节点、原生开关）均有 fallback | 冻结；未决项清单写入 `04-screens-v3.md` §7 |
+
+**Stage 2 结论：9 遍（39–47）通过，设计冻结。**
+
+## Stage 3 探查（任务 3.1–3.3，门 2）
+
+### 3.1 选择器复核表（P0 静态，任务 3.1）
+
+复核依据：`design/probe-report-static.md`（58 行：VERIFIED-IN-REF 49 / MENTIONED-IN-DOCS 2 / UNVERIFIED 7）+ 本轮补查（claude-web-ref 全量 grep、tt-docs、IPA 模板）。**v3 样式与 JS 只挂 VERIFIED-IN-REF 的节点；UNVERIFIED 的不得进入样式（有且仅有两处计算样式启发式例外，见 3.3）。**
+
+| v3 用到的选择器 | 状态 | 证据 |
+|---|---|---|
+| `#chat`、`#chat > .mes`、`.mes_block`、`.mes_text` | VERIFIED-IN-REF | probe #1–#4 |
+| `#send_form`、`#send_textarea`、`#form_sheld`、`#leftSendForm`、`#rightSendForm` | VERIFIED-IN-REF | probe #5/#6/#18/#49 |
+| `#send_but` | VERIFIED-IN-REF | probe #8；`#send_button` 零命中，v3 全文禁用 |
+| `#mes_stop` | VERIFIED-IN-REF | probe #9 |
+| `#top-settings-holder`、`.drawer`、`.drawer-content`、`.openDrawer`、`.drawer-toggle`、`.drawer-icon` | VERIFIED-IN-REF | probe #10–#15 |
+| `#top-bar`、`#sheld` | VERIFIED-IN-REF | probe #16/#17 |
+| 9 内容面板 id（`#left-nav-panel`、`#rm_api_block`、`#AdvancedFormatting`、`#WorldInfo`、`#Backgrounds`、`#rm_extensions_block`、`#right-nav-panel`、`#PersonaManagement`、`#user-settings-block`） | VERIFIED-IN-REF | probe #19–#27 |
+| 7 外层 id（`#advanced-formatting-button`、`#user-settings-button`、`#backgrounds-button`、`#extensions-settings-button`、`#persona-management-button`、`#rightNavHolder`、`#sys-settings-button`） | VERIFIED-IN-REF | probe #28–#34 |
+| `dialog.popup`、`.popup-content`、`.popup-button-ok`、`.popup-button-cancel` | VERIFIED-IN-REF | probe #39 |
+| `.inline-drawer` / `.inline-drawer-content` | VERIFIED-IN-REF | probe #45 |
+| `.mes_buttons`、`.extraMesButtons`、`.mes_edit_buttons`、`.swipe_left`、`.swipe_right`、`.swipes-counter` | VERIFIED-IN-REF | probe #46/#48 |
+| `.mesAvatarWrapper .avatar img` | VERIFIED-IN-REF | probe #38 |
+| `.welcomePanel` | VERIFIED-IN-REF | probe #51 |
+| `#extensionsMenu .list-group-item` | VERIFIED-IN-REF | probe #44 |
+| `#options_button`、`#extensionsMenuButton` | VERIFIED-IN-REF | probe #36/#37 |
+| `#bg1`、`#bg_custom` | VERIFIED-IN-REF（使用证据） | `ios-keyboard-scroll.js` 样式字串引用 `#bg1,#bg_custom`；仅用于底色白化 |
+| 4 个外层 `.drawer` id（预设/API/世界书/角色卡） | UNVERIFIED | probe #35；**替代方案：** 内容 id 反查 `closest('.drawer')` + 点 `.drawer-toggle`（`official-layout.js:74` 的 `nativeToggle` 写法），DRAWERS 表中 `wrapperId: null` |
+| 对话列表独立抽屉 | UNVERIFIED（不存在） | probe #56；**替代方案：** 侧栏“对话列表”行代理打开 `#rightNavHolder`，不自造历史列表 |
+| TT 原生设置行内开关 | UNVERIFIED | probe #43/#58；**替代方案：** 只做扩展自有开关，原生开关不动 |
+| 数据库助手黑条节点 id | UNVERIFIED（本轮补查：claude-web-ref、tt-docs、IPA 模板中零命中） | **替代方案：** 计算样式启发式（`#chat` 内非 `.mes` 近黑底直接子元素）+ 未命中保持原生记入已知限制 |
+| 实验室模式红条节点 id | UNVERIFIED（本轮补查零命中） | **替代方案：** 计算样式启发式（`#left-nav-panel` 内饱和红背景元素；面板扫描兜底亦覆盖）+ 未命中保持原生记入已知限制 |
+
+### 3.2 真机量取清单（任务 3.2）
+
+| 量取项 | fallback | 实测方法（JS 运行时） | 未实测时的处理 |
+|---|---|---|---|
+| `#top-bar` 实高 | 56px | `getBoundingClientRect().height` → `--gpt-topbar-h`（ResizeObserver 跟踪） | fallback 56px（probe #54） |
+| `#form_sheld` / `#send_form` 定位与高度 | 76px（输入区总高） | 读 computed `position`；fixed/absolute 则 `#chat` 留白用实测高，否则用 `#chat` padding 兜底 | v2 同款 `decideComposerOffset` 逻辑 |
+| `#send_textarea` 字号 | 17px（设计值） | 读 computed `font-size`；<16px 则 CSS 已抬到 17px | CSS 直接写 17px，不依赖实测 |
+| viewport-fit / 安全区 | `env(safe-area-inset-*, 0px)` | 读 `meta[name=viewport]` 是否含 `viewport-fit=cover`；layout API `safeInsets` 恒为 0（已核实） | 两种写法结果相同（都是 0），无阻塞 |
+| 4 个外层 `.drawer` id | 反查机制 | 真机探查 Q11（用户侧） | 反查机制已可工作，不阻塞 |
+| `#send_but` 字形节点结构 | `font-size: 0` + `::after` SVG | 真机探查 Q4 | 不依赖字形节点结构，不阻塞 |
+
+### 3.3 门 2 记录（任务 3.3）：通过（有条件）
+
+未核实项 6 项（4 个外层 id、对话列表抽屉、原生开关、黑条、红条、顶栏实高）**全部有替代方案**（反查机制 / 保持原生 / 计算样式启发式 / fallback 值），无一阻塞开工。样式不先于结构：v3 样式只挂 VERIFIED-IN-REF 节点；两处启发式（黑条、红条）不写选择器、只按计算样式命中，未命中即保持原生。**门 2 通过，进入 3B。**
+
+## Stage 4 校验审计（任务 4.1–4.2，门 3）
+
+### 4.1 静态终扫（首轮，修复前）
+
+- `node --check index.js` OK；`manifest.json`、`themes/ChatGPT.json` 合法。
+- CSS 括号 133/133；`!important` 命中 1 处（style.css:6 头注释文字，规则中 0 处）；`transition: all` 命中 1 处（同一头注释，规则中 0 处）。
+- `will-change` 声明 4 处（侧栏、scrim、新消息、打开的面板）；`send_button` 0 处；Claude token 0 处；Muse token 0 处；深色分支 0 处；UA 嗅探 0 处；网络/数据/支付代码 0 处；药丸栏代码 0 处（仅头注释提及删除）。
+- `manifest.json` version 3.0.0，`display_name` "ChatGPT Theme for TT Tavern"；`themes/ChatGPT.json` 34 字段，与 Dark Lite 一一对应（缺 0 / 多 0）。
+- `index.js` 1314 行、`style.css` 899 行（修复前）。
+
+### 4.2 十遍以上自查（48–60 遍，每遍不同透镜）
+
+| 遍 | 视角 | 发现 | 修复 |
+|---|---|---|---|
+| 48 | 静态终扫复核（4.1） | 见上；两处“命中”均为注释文字，非规则 | 无修复；终扫结论：规则层全绿 |
+| 49 | Jobs 透镜（设计评审） | 第一眼四要素齐全（白底/浅灰侧栏/无气泡助手/黑圆发送钮）；蛋糕与糖霜分清；侧栏 12 行导航接受（ST 是导航重型应用，行数不是糖霜）；**发现：** 抽屉面板入场动画在宿主面板上无法安全实现（见 55） | 55 遍处理；其余无修复 |
+| 50 | Karpathy 透镜（工程简单） | 机制抄已验证写法 7 处（反查、点 toggle、APP_READY、store 双份、ios 键盘守卫、seen-set、4 参斜杠）；新发明只有两处计算样式启发式，各有 fallback；**严重：斜杠命令安装函数与宿主全局同名 `registerSlashCommand`，函数内 `typeof registerSlashCommand` 取到自身，`register(...)` 变成自我递归直至栈溢出——v2 同款代码的命令在运行时从未注册成功**（v2 审计只核对了调用形状，未执行验证）；另：`watchStopButton` 的 eventSource 订阅无守卫（retry 循环会叠加订阅）；`applySettings` 有未用变量 `root`；`decideComposerOffset` 先算 form 高又被 sheld 高覆盖，逻辑冗余 | G1：安装函数改名 `installSlashCommand`，宿主 API 走 `window.registerSlashCommand`；G2：`generationSubscribed` 守卫；G3：删未用变量；G4：改写为优先 sheld 高、回落 form 高 |
+| 51 | Graham 透镜（范围/取舍） | 无新增功能、无新按钮/新面板、无搜索框；未造聊天历史列表（正确）；**发现：** 侧栏“对话列表”与“角色”两行都打开 `#rightNavHolder`（同一面板），激活高亮只映射到“角色” | G5：保留两行（D3 要求侧栏有对话列表入口），激活映射到“角色”记为已知小问题，不改代码（改任何一边都违背 D3 或造成双高亮） |
+| 52 | 对比度 / 无障碍 | 对比度 10 组与 token 文件一致（`#5D5D5D` 6.58:1 通过，`#8F8F8F` 3.23:1 只作占位）；输入框 17px、抽屉输入 16px（≥16px）；focus-visible 全覆盖；命中区：顶栏按钮 40px、侧栏行 40px、消息操作钮 32px（宿主尺寸，次要操作，可接受）；减弱动效与动画开关双 kill-switch 齐全 | 无修复 |
+| 53 | 抽屉 / 顶栏（D2 三层） | 9 面板全在 CSS `:is()` 清单；外层 `.drawer` / `.drawer-content` 通写浅色；变量层写 body；反查层覆盖 4 个未核实外层 id；**发现：** `updateActiveStates` 的 `.gpt-active` 清除只覆盖 `#top-settings-holder`，`#rightNavHolder` 的抽屉关闭后高亮残留；**发现：** 设计 §3 写的抽屉面板宽/右对齐在实现中不存在（面板挂载点与实测盒模型未核实，Q7 未答） | G6：清除改为全文档 `.drawer.gpt-active`；G7：设计 §3 改为“面板保持宿主定位不动，只改色”，待 Q7 真机量取后再定 |
+| 54 | 输入框 / 发送 / 停止 | `#send_but` 36px 黑圆 + `::after` SVG 白箭头；空输入 opacity 隐藏（无布局抖动）；生成中 `#send_but` 藏、`#mes_stop` 显；`#mes_stop` 无基础 display 规则（宿主控制，不抢）；**发现：** 设计 §1.5 的胶囊最小高 52px、最大高 160px 在 CSS 中未落实 | G8：`#send_form` 加 `min-height: 52px`，`#send_textarea` 加 `max-height: 160px; overflow-y: auto` |
+| 55 | 键盘 / 布局（三档） | 断点 700/701 与 CSS 一致；安全区 `env()` + 12px；旋转切档关闭手机侧栏；**严重：`body.gpt-sidebar-hidden #gpt-sidebar { display: none }` 未包在 ≥701px 媒体查询里，全宽生效——侧栏设置关掉后手机汉堡也打不开浮层；且手机分支还顺手移除了设置 class，造成设置与界面脱节**；**发现：** 侧栏/scrim 开合动画不对称未落实（设计要求开 300ms ease-out / 关 250ms ease-in，scrim 250/200ms）；**发现：** `.drawer-content.gpt-animating` 的 `will-change` 是死规则（JS 从不加该 class），且抽屉面板入场动画本就不能做（transform 会改变宿主面板 fixed 子孙的包含块） | G9：`display: none` 移入 ≥701px 媒体查询，手机分支不再碰设置 class；G10：开合不对称过渡落实（侧栏 300/250ms，scrim 250/200ms）；G11：删死规则，设计 §4 修正（面板入场改宿主瞬时出现，`will-change` 上限四处→三处，toast 统一 250ms） |
+| 56 | 设置 / store / 斜杠 | 恰 3 项设置；store 1500ms 超时竞态有 done 守卫 + 迟到值比对应用；斜杠 4 参；**发现：** 同 50 遍的自我递归（G1）——冒烟测试复现：修复前单次调用展开成上万次 "registered" 日志，命令实际未注册 | G1 已修；冒烟测试验证：`/gpt-theme` 注册成功，`radius 20/24` 生效，无参打开设置面板 |
+| 57 | 聊天 / 动画（D5） | seen-set key `mesid`，批量 >3 跳过，初次挂载已 seed，>1000 条剪枝；动画关时仍先记 id（后开启动画不误播）；中和器排除 img/input/button/自有节点，WeakSet 防重复扫描；chatObserver 子树开销以 WeakSet 为界 | 无修复 |
+| 58 | 跨文件一致性 | token 表 20 核心 + 6 别名与 CSS/JS 一致；manifest 与 README 的版本/名称/设置默认值一致；主题 JSON 34/34；**发现：** 3 处（面板几何、弹窗阴影措辞、输入框高）见 53/54 遍 | G7、G8 已修；G12：设计 §1.19 阴影措辞“弹窗唯一”改为“浮层共用”（手机侧栏/设置面板/浮动汉堡同款阴影） |
+| 59 | 卸载 / 恢复 | teardown 删 5 个自有节点、清 class、清行内变量、断开 4 个 observer、解绑 resize；**发现：** teardown 未清 `data-gpt-watched` 标记与 Escape 监听，无页面重载的重启动会跳过接线 | G13：teardown 清除两处标记、解绑 Escape 监听、复位 `generationSubscribed` |
+| 60 | 修复后复核（终扫 + 冒烟重跑） | 终扫重跑全绿（见 4.1 复核）；冒烟测试 27 项断言全过（boot、变量、侧栏 12 行、汉堡开合、设置 3 行、斜杠注册与改值、teardown）；node --check OK；CSS 括号 132/132 | 无修复；**门 3 通过** |
+
+**修复表（G1–G13，F 式编号续 v2 的 F1–F29）：**
+
+| # | 修复 | 来源遍 | 状态 |
+|---|---|---|---|
+| G1 | 斜杠安装函数改名 `installSlashCommand`，消除与宿主全局的同名遮蔽自我递归（v2  latent bug：命令运行时从未注册） | 50、56 | 已修，冒烟验证 |
+| G2 | eventSource 生成事件订阅加 `generationSubscribed` 守卫 | 50 | 已修 |
+| G3 | 删 `applySettings` 未用变量 `root` | 50 | 已修 |
+| G4 | `decideComposerOffset` 改写：优先 sheld 高，回落 form 高 +20 | 50 | 已修 |
+| G5 | 对话列表/角色双行同面板：保留两行，激活映射到“角色”记为已知小问题 | 51 | 接受（不改代码） |
+| G6 | `.gpt-active` 清除改为全文档范围 | 53 | 已修 |
+| G7 | 设计 §3：抽屉面板保持宿主定位不动，只改色 | 53、58 | 已修（设计文件修正） |
+| G8 | 输入胶囊 `min-height: 52px`，输入框 `max-height: 160px` | 54、58 | 已修 |
+| G9 | 侧栏隐藏 `display: none` 只在 ≥701px 生效；手机汉堡不再碰设置 class | 55 | 已修 |
+| G10 | 侧栏/scrim 开合不对称过渡落实 | 55 | 已修 |
+| G11 | 删死 `will-change` 规则；设计 §4：面板入场改宿主瞬时出现，`will-change` 四处→三处，toast 统一 250ms | 55 | 已修（设计文件修正） |
+| G12 | 设计 §1.19 阴影措辞改为“浮层共用” | 58 | 已修（设计文件修正） |
+| G13 | teardown 清除 `data-gpt-watched` 与 Escape 监听，复位订阅守卫 | 59 | 已修 |
+
+**修复后复核（2026-12-05）：** node --check OK；manifest + 主题 JSON 合法；CSS 括号 132/132；规则层 0 `!important`、0 `transition: all`、0 `send_button`、0 Claude/Muse token、0 深色分支、0 UA 嗅探、0 网络/数据/支付代码；`will-change` 声明 3 处（侧栏、新消息、scrim）；药丸栏代码 0 处；冒烟测试 `design/gpt-smoke-test.js` 27 项断言全过。
+
+**Stage 4 结论：13 遍（48–60）通过，门 3 通过，v3.0.0 可推送。**
+
+**仍待真机验收（不阻塞推送，见计划 §7 清单 ①–⑨ + Q13）：** #top-bar 实高（JS 实测，fallback 56px）、#send_textarea 字号、viewport-fit、4 个外层 id（反查机制兜底）、数据库助手黑条与实验室红条（启发式兜底，未命中即原生）、TT 原生开关、#send_but 32px 锁死接受项、iPad 行为、长聊天性能、avatar_style: 0 是否圆形、抽屉面板挂载点与盒模型（Q7）、对话列表/角色双行激活映射（G5）。
