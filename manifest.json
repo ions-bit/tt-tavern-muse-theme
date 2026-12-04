@@ -1,1 +1,14 @@
-{"author":"ions-bit","auto_update":true,"css":"style.css","description":"Muse-style UI theme extension for TauriTavern / TT Tavern (SillyTavern-compatible): clean warm off-white UI, rounded bubbles, soft shadows, smooth Muse-like animations. Light / dark / auto, animation toggle, adjustable bubble radius.","display_name":"Muse Theme for TT Tavern","homePage":"https://github.com/ions-bit/tt-tavern-muse-theme","icon":"fa-solid fa-palette","js":"index.js","loading_order":1,"optional":[],"requires":[],"version":"1.0.0"}
+{
+  "author": "ions-bit",
+  "auto_update": true,
+  "css": "style.css",
+  "description": "Muse-style UI theme extension for TauriTavern / TT Tavern (SillyTavern-compatible): warm paper UI, Muse-like sidebar, rounded bubbles, soft shadows, smooth Muse-like animations. Light / dark / auto, animation toggle, adjustable bubble radius. v1.2.0: Muse sidebar, no TT function removed.",
+  "display_name": "Muse Theme for TT Tavern",
+  "homePage": "https://github.com/ions-bit/tt-tavern-muse-theme",
+  "icon": "fa-solid fa-palette",
+  "js": "index.js",
+  "loading_order": 1,
+  "optional": [],
+  "requires": [],
+  "version": "1.2.0"
+}

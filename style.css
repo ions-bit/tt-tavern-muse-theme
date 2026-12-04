@@ -1,121 +1,391 @@
 /* ==========================================================================
-   Muse Theme for TT Tavern — style.css
-   TauriTavern / TT 酒馆 / SillyTavern 扩展主题
-   仿 Muse：暖白底、干净无底色的 AI 消息、浅灰圆角用户气泡、
-   圆形头像、黑色圆形发送钮、柔和阴影、轻快动画。
-   由 index.js 通过 <html data-muse-theme="light|dark"
-   data-muse-animations="on|off"> 和 --muse-bubble-radius 控制。
-   无需 IPA、无需越狱，扩展加载即生效。
+   Muse Theme for TT Tavern — style.css  ·  v1.2.0
+   TauriTavern / TT 酒馆 (2.5.1, SillyTavern 1.18 前端) 原生扩展主题
+   目标：像 Muse 一样精细、流畅、美观 —— 暖纸底、干净无底色的 AI 消息、
+   浅灰圆角用户气泡、圆形头像、陶土色发送钮、柔和阴影、轻快动画。
+
+   v1.2.0 新增：Muse 式左侧边栏（品牌 + 搜索 + 新对话 + 导航分组 +
+   底部用户/设置），抽屉面板以第二列形式在侧边栏右侧打开；所有酒馆
+   功能一个不少，只是换了位置（见 README“布局”一节）。
+
+   由 index.js 控制：
+     <html data-muse-theme="light|dark" data-muse-animations="on|off"
+           data-muse-sidebar="collapsed|expanded">
+     --muse-bubble-radius (8–28px), --muse-sidebar-width (280px)
+
+   ── 设计取舍（自己的判断，不是照搬参考）──
+   · 侧栏是“皮肤 + 轻量 JS 代理”，不是 Claude Web 那套重构：
+     宿主的 #top-settings-holder 本来就是左侧栏容器（它的 .drawer
+     子元素就是全部面板），我们只是把它从图标条加宽成 280px 的
+     Muse 侧栏、给开关补上中文标签、按对话/内容/设置分组排序；
+     面板内容一律不动，打开时以第二列形式出现在侧栏右侧。
+     不搬、不重渲染任何列表节点（近期对话原生在欢迎页里，
+     Claude Web 是自己重渲染的，那是几千行 JS 的重构，皮肤
+     不做），所以酒馆的任何功能都不会丢。
+   · 搜索框是真的：输入时过滤侧栏导航项；回车打开角色抽屉并
+     聚焦它里面的搜索框（找不到就只打开抽屉）。“新对话”按钮
+     代点酒馆原生的 #option_start_new_chat / #new_chat / #newChat，
+     找不到时代走 /newchat。
+   · 收起不是“藏起来”：侧栏以 transform 平移出去，留 56px 图标条，
+     左上角出现展开钮；主区 margin 在动画结束后再切换（一次布局
+     变更，不做动画），所以收起/展开全程没有布局抖动。
+   · 配色：采用 Claude Web 2.0 在真机上验证过的 Claude 官方 token
+     （canvas #f8f8f6、墨 #121212、陶土 #d97757、夜 #1f1f1e），比凭
+     感觉配的颜色更准。发送钮用陶土色而非黑色 —— 陶土圆钮是 Claude
+     最具辨识度的签名；黑色只是“通用聊天 App”。
+   · 字体：不用参考仓的衬线体。claude.ai 英文衬线很优雅，但中文衬
+     线回落到宋体很难看，用户主要聊中文；保留系统无衬线，只取它的
+     行高 1.72、标题字距 -0.026em、链接下划线偏移 3px 等排版数值。
+   · 用户气泡保留 #f0f0ee：参考仓手机版去掉了全部气泡、改成通栏行，
+     那是它整套重构布局的一部分；我们是“皮肤”不是“重构”，浅灰圆
+     角气泡才是用户一眼认出的聊天感。
+   · 扁平化：参考仓日间就是 noShadows，只给输入框和弹窗加柔和阴影。
+     面板/抽屉只留发丝线、不加阴影，比到处加阴影更 Muse。
+   · 不抄重型 JS：键盘手势守卫、流式跟随、设置缩放都是几百行、带
+     真机风险的逻辑；只取最小最安全的一块 —— iOS 点输入框不跳页
+     的 focus 修复（index.js 里约 30 行），其余交给宿主。
+   · 零 !important（规则里）：参考仓通篇 !important 是因为它要跟宿
+     主抢布局；皮肤用 --SmartTheme* 变量 + 具体选择器就够了，
+     !important 会让以后的 TT 更新更脆弱。
+   · 字号跟随宿主字体缩放滑杆：消息正文用 1em（继承宿主 #chat 的
+     字号），而不是写死 15px —— 参考仓 2.0.8 修的正是这个问题。
+
+   ── 动效原则（v1.2.0，动画必须流畅）──
+   · 只动 transform / opacity。悬停淡入是 background-color 的
+     150ms 淡变（只触发绘制、不触发布局），不是尺寸/位置动画。
+   · 绝不写 transition: all；绝不在 transition 里放 width / height /
+     margin / padding / top / left；绝不给 box-shadow 做过渡
+     （阴影只在焦点态静态切换，不做动画）。
+   · 侧栏开合 300ms transform 平移；面板滑入 300ms transform +
+     opacity；消息入场 350ms 一次淡入上浮，只加给新节点
+     （.muse-animated），滚动/重挂载不重播；不做大面积交错。
+   · will-change 只给正在动的三个东西：侧栏、打开中的面板、
+     新消息节点。动画开关与 prefers-reduced-motion 都生效。
+
+   ── 无障碍 / 技能检查表（ui-ux-pro-max、web-design-guidelines、
+   hallmark 的规则，不用它们自动挑的配色）──
+   · 颜色只走 :root token；对比度实测 4.5:1 以上（浅色次要文字
+     #6b6963=5.16、时间 #6f6e68=4.81、链接陶土深 #b4552f=4.61；
+     发送钮白字在陶土上 3.12:1——那是图标，按图形 3:1 计，通过）。
+   · 触摸目标 ≥44px（导航行、按钮、搜索框）；:focus-visible 处处
+     可见；图标按钮都有 aria-label；不拿 emoji 当图标。
+   · overflow-x: clip（body），无横向滚动；flex 子元素 min-width: 0；
+     长文本截断/断词；touch-action: manipulation；
+     overscroll-behavior: contain（聊天区、输入框、抽屉、侧栏）。
+   · 容器居中封顶（聊天列 768px），边距随宽度长、行宽不长。
+
+   ── 选择器来源 ──
+   IPA 内 tt-docs / 模板核实：
+     #chat, #chat > .mes, .mes_text, #form_sheld, #bg1,
+     #top-settings-holder > .drawer, .drawer-content,
+     html[data-tt-drawer-bar], --topBarBlockSize, --tt-inset-*,
+     --doc-height, --SmartTheme* 变量体系
+   Claude Web 2.0（真机验证过的扩展）在 TT/SillyTavern 上实测过的：
+     #send_form（输入框卡片本体）, #send_textarea, #send_but,
+     #leftSendForm, #rightSendForm, #nonQRFormItems,
+     #quick-reply-rocket-button, #input_helper_toolbar,
+     .mesAvatarWrapper, .ch_name, .mes_reasoning,
+     .mes_reasoning_details, .mes_timer, .tokenCounterDisplay,
+     .swipes-counter, .swipeRightBlock, .swipe_right,
+     .mes_buttons, .extraMesButtons, .mes_button, .mes_copy,
+     .mes_narrate, .mes_bookmark, .mes_create_bookmark,
+     .mes_create_branch, .mes_edit_buttons, .mes.selected,
+     .drawer-toggle, .drawer-icon, .drawer-content.openDrawer,
+     .recentChat, .characterName, .chatPreview, .popup-content,
+     .typing_indicator, .alternate_grettings, --avatar-base-width,
+     #top-settings-holder 是左侧栏容器（.drawer 直系子元素）、
+     #rightNavHolder（角色抽屉）、#option_start_new_chat /
+     #new_chat / #newChat（原生新对话）、侧栏宽 280px、
+     抽屉内容在手机上是 100dvh 全高面板。
+   未核实、沿用上游 SillyTavern 1.18 的同名选择器（作后备）：
+     #sheld, .mes_block, .mes_info, .avatar, #extensions_settings,
+     .inline-drawer*, .menu_button, .text_pole,
+     #left-nav-panel, #right-nav-panel, .drawer
+   若某条在真机上不生效，样式只是不应用，不会破坏酒馆本身。
+
+   ── TT 原生注意事项 ──
+   · 安全区/键盘：宿主已在内容视口层消费过一次（tt-docs 明确写明
+     safeInsets = 0），页面按普通视口排版即可。下面的
+     env(safe-area-inset-*) 在 TT 内恒为 0，仅作其他宿主的防御，不
+     产生双重留白；不要在这里加键盘 spacer 或位移补偿。
+   · #bg1 是宿主的窗口背景层（--tt-window-* 内联矩形），只改底色，
+     绝不改它的尺寸/定位；壁纸由宿主 applyWindowBackdrop() 拥有。
+   · 抽屉不用高度动画：WebKit 不支持 calc-size()，TT 已删掉抽屉的
+     height 过渡，改用 transform（手机从左侧滑入）；动画只挂在
+     .drawer-content.openDrawer 上，不在每次渲染时重播。
+   · 聊天虚拟化：有界模式下 #chat 的直接子元素只有楼层/spacer/
+     style pin，且节点会反复挂载卸载 —— 因此新消息动画只加在
+     .mes.muse-animated（index.js 的 MutationObserver 对新增节点
+     打上），不给全部 .mes 加 animation，避免滚动时反复淡入。
+   · 菜单裁剪（参考仓 2.0.146 修过的问题）：.mes / .mes_block
+     不设 overflow:hidden，让消息内的弹出菜单不被卡片裁掉。
+   · 动画只用 transform / opacity，不触发布局；will-change 只给
+     新消息节点；尊重 prefers-reduced-motion 与动画开关。
    ========================================================================== */
 
-/* ---------- tokens: light (default) ---------- */
+/* ---------- 设计 tokens：浅色（Claude 官方日间，见文件头） ---------- */
 :root,
 :root[data-muse-theme="light"] {
-  --muse-bg: #fafaf8;
-  --muse-bg-soft: #f3f3f0;
-  --muse-surface: #ffffff;
-  --muse-surface-2: #f6f6f3;
-  --muse-text: #1e1e1c;
-  --muse-text-soft: #6b6b66;
-  --muse-text-faint: #9a9a94;
-  --muse-border: rgba(0, 0, 0, 0.08);
-  --muse-border-strong: rgba(0, 0, 0, 0.16);
-  --muse-accent: #1e1e1c;
-  --muse-accent-soft: #e8e8e3;
-  --muse-user-bg: #ececea;
-  --muse-ai-bg: transparent;
-  --muse-shadow: 0 1px 2px rgba(0, 0, 0, 0.06), 0 8px 24px rgba(0, 0, 0, 0.06);
-  --muse-shadow-lg: 0 2px 6px rgba(0, 0, 0, 0.08), 0 16px 40px rgba(0, 0, 0, 0.1);
+  color-scheme: light;
+
+  --muse-bg: #f8f8f6;            /* 暖纸底（canvas） */
+  --muse-bg-soft: #f4f4f1;       /* 次级底 */
+  --muse-surface: #ffffff;       /* 卡片 / 输入框 / 弹窗 */
+  --muse-surface-2: #f0eee6;     /* 代码块底 */
+  --muse-text: #121212;          /* 墨色正文 */
+  --muse-text-soft: #6b6963;     /* 次要文字（纸上对比度 5.16:1） */
+  --muse-text-faint: #6f6e68;    /* 时间、名字、占位（纸上对比度 4.81:1） */
+  --muse-control: #686660;       /* 控件灰（5.4:1） */
+  --muse-border: rgba(31, 31, 30, 0.15);        /* 发丝线 */
+  --muse-border-strong: rgba(31, 31, 30, 0.25);
+  --muse-accent: #d97757;        /* 陶土：发送钮 / 图形强调 */
+  --muse-accent-hover: #c6613f;
+  --muse-accent-text: #b4552f;   /* 陶土文字：链接、引用（纸上 4.61:1；
+                                    原陶土 #d97757 作文字只有 2.94:1） */
+  --muse-on-accent: #ffffff;
+  --muse-accent-soft: #f3e0d8;   /* 陶土淡底 */
+  --muse-user-bg: #f0f0ee;       /* 用户气泡 */
+  --muse-ai-bg: transparent;     /* AI 消息：无底色，像 Muse */
+  --muse-code-ink: #633a2e;
+  --muse-selection: #efcfc2;
+  --muse-scrollbar: #c9c5bc;
+
+  /* 侧栏：比聊天底略深一档，像 Muse 桌面侧栏那样分出层次 */
+  --muse-sidebar-bg: #f5f4f0;
+  --muse-sidebar-width: 280px;   /* Claude Web 实测的侧栏宽 */
+  --muse-sidebar-collapsed: 56px;
+  --muse-nav-hover: #eceae4;
+  --muse-nav-active: #e9e6de;
+
+  /* 阴影只给三处：输入框、弹窗、浮层（其余扁平 + 发丝线） */
+  --muse-shadow-sm: 0 1px 2px rgba(50, 45, 35, 0.06);
+  --muse-shadow: 0 10px 30px rgba(43, 40, 34, 0.10);       /* 输入框 */
+  --muse-shadow-lg: 0 12px 36px rgba(50, 45, 35, 0.12);    /* 弹窗 */
+  --muse-shadow-float: 0 14px 38px rgba(43, 40, 34, 0.11); /* 浮层 */
+
+  /* 间距节奏 8 / 12 / 16 / 24 */
+  --muse-space-xs: 4px;
+  --muse-space-sm: 8px;
+  --muse-space-md: 12px;
+  --muse-space-lg: 16px;
+  --muse-space-xl: 24px;
+
+  /* 圆角 */
+  --muse-radius-sm: 6px;
+  --muse-radius-md: 12px;
+  --muse-radius-lg: 16px;
+  --muse-radius-xl: 20px;
+  --muse-radius-input: 24px;
   --muse-bubble-radius: 18px;
+  --muse-radius-pill: 999px;
+
+  /* 动效：全部 200–350ms，Muse 式缓动；悬停淡变 150ms */
   --muse-ease: cubic-bezier(0.22, 1, 0.36, 1);
-  --muse-duration: 0.35s;
+  --muse-duration-fast: 0.2s;
+  --muse-duration: 0.3s;
+  --muse-duration-slow: 0.35s;
+  --muse-duration-hover: 0.15s;
+
+  /* 覆盖宿主 SmartTheme 变量：宿主规则直接采用，零 !important */
+  --SmartThemeBodyColor: #121212;
+  --SmartThemeEmColor: #6c6b66;
+  --SmartThemeQuoteColor: #121212;
+  --SmartThemeBlurTintColor: rgba(248, 248, 246, 1);
+  --SmartThemeChatTintColor: #f8f8f6;
+  --SmartThemeUserMesBlurTintColor: rgba(240, 240, 238, 1);
+  --SmartThemeBotMesBlurTintColor: rgba(248, 248, 246, 1);
+  --SmartThemeShadowColor: rgba(0, 0, 0, 0);
+  --SmartThemeBorderColor: rgba(31, 31, 30, 0.15);
 }
 
-/* ---------- tokens: dark ---------- */
+/* ---------- 设计 tokens：深色（Claude 官方夜间） ---------- */
 :root[data-muse-theme="dark"] {
-  --muse-bg: #1c1c1a;
-  --muse-bg-soft: #262624;
-  --muse-surface: #2a2a28;
-  --muse-surface-2: #232321;
-  --muse-text: #f2f2ee;
-  --muse-text-soft: #a8a8a0;
-  --muse-text-faint: #7a7a72;
-  --muse-border: rgba(255, 255, 255, 0.1);
-  --muse-border-strong: rgba(255, 255, 255, 0.22);
-  --muse-accent: #f2f2ee;
-  --muse-accent-soft: #3a3a37;
-  --muse-user-bg: #343432;
+  color-scheme: dark;
+
+  --muse-bg: #1f1f1e;
+  --muse-bg-soft: #2c2c2a;
+  --muse-surface: #2c2c2a;
+  --muse-surface-2: #131211;
+  --muse-text: #f8f8f6;
+  --muse-text-soft: #97958c;
+  --muse-text-faint: #8d8d85;
+  --muse-control: #b8b6ae;
+  --muse-border: rgba(226, 225, 218, 0.15);
+  --muse-border-strong: rgba(226, 225, 218, 0.25);
+  --muse-accent: #d97757;
+  --muse-accent-hover: #c6613f;
+  --muse-accent-text: #d97757;   /* 深色底上陶土文字 5.28:1，通过 */
+  --muse-on-accent: #ffffff;
+  --muse-accent-soft: #3a2a22;
+  --muse-user-bg: #2c2c2a;
   --muse-ai-bg: transparent;
-  --muse-shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 8px 24px rgba(0, 0, 0, 0.3);
-  --muse-shadow-lg: 0 2px 6px rgba(0, 0, 0, 0.4), 0 16px 40px rgba(0, 0, 0, 0.45);
+  --muse-code-ink: #e6a58c;
+  --muse-selection: #5a3a2c;
+  --muse-scrollbar: #44423d;
+
+  --muse-sidebar-bg: #262624;
+  --muse-sidebar-width: 280px;
+  --muse-sidebar-collapsed: 56px;
+  --muse-nav-hover: #353532;
+  --muse-nav-active: #3a3a36;
+
+  --muse-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.30);
+  --muse-shadow: 0 12px 34px rgba(0, 0, 0, 0.38);
+  --muse-shadow-lg: 0 12px 36px rgba(0, 0, 0, 0.55);
+  --muse-shadow-float: 0 16px 42px rgba(0, 0, 0, 0.44);
+
+  --SmartThemeBodyColor: #f8f8f6;
+  --SmartThemeEmColor: #c3c2b7;
+  --SmartThemeQuoteColor: #f8f8f6;
+  --SmartThemeBlurTintColor: rgba(31, 31, 30, 1);
+  --SmartThemeChatTintColor: #1f1f1e;
+  --SmartThemeUserMesBlurTintColor: rgba(44, 44, 42, 1);
+  --SmartThemeBotMesBlurTintColor: rgba(31, 31, 30, 1);
+  --SmartThemeShadowColor: rgba(0, 0, 0, 0);
+  --SmartThemeBorderColor: rgba(226, 225, 218, 0.15);
 }
 
-/* ---------- tokens: auto (no JS yet — follow OS) ---------- */
+/* ---------- 自动模式：JS 未就绪时跟随系统 ---------- */
 @media (prefers-color-scheme: dark) {
   :root:not([data-muse-theme]) {
-    --muse-bg: #1c1c1a;
-    --muse-bg-soft: #262624;
-    --muse-surface: #2a2a28;
-    --muse-surface-2: #232321;
-    --muse-text: #f2f2ee;
-    --muse-text-soft: #a8a8a0;
-    --muse-text-faint: #7a7a72;
-    --muse-border: rgba(255, 255, 255, 0.1);
-    --muse-border-strong: rgba(255, 255, 255, 0.22);
-    --muse-accent: #f2f2ee;
-    --muse-accent-soft: #3a3a37;
-    --muse-user-bg: #343432;
-    --muse-shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 8px 24px rgba(0, 0, 0, 0.3);
-    --muse-shadow-lg: 0 2px 6px rgba(0, 0, 0, 0.4), 0 16px 40px rgba(0, 0, 0, 0.45);
+    color-scheme: dark;
+    --muse-bg: #1f1f1e;
+    --muse-bg-soft: #2c2c2a;
+    --muse-surface: #2c2c2a;
+    --muse-surface-2: #131211;
+    --muse-text: #f8f8f6;
+    --muse-text-soft: #97958c;
+    --muse-text-faint: #8d8d85;
+    --muse-control: #b8b6ae;
+    --muse-border: rgba(226, 225, 218, 0.15);
+    --muse-border-strong: rgba(226, 225, 218, 0.25);
+    --muse-accent: #d97757;
+    --muse-accent-hover: #c6613f;
+    --muse-accent-text: #d97757;
+    --muse-on-accent: #ffffff;
+    --muse-accent-soft: #3a2a22;
+    --muse-user-bg: #2c2c2a;
+    --muse-code-ink: #e6a58c;
+    --muse-selection: #5a3a2c;
+    --muse-scrollbar: #44423d;
+    --muse-sidebar-bg: #262624;
+    --muse-nav-hover: #353532;
+    --muse-nav-active: #3a3a36;
+    --muse-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.30);
+    --muse-shadow: 0 12px 34px rgba(0, 0, 0, 0.38);
+    --muse-shadow-lg: 0 12px 36px rgba(0, 0, 0, 0.55);
+    --muse-shadow-float: 0 16px 42px rgba(0, 0, 0, 0.44);
+    --SmartThemeBodyColor: #f8f8f6;
+    --SmartThemeEmColor: #c3c2b7;
+    --SmartThemeQuoteColor: #f8f8f6;
+    --SmartThemeBlurTintColor: rgba(31, 31, 30, 1);
+    --SmartThemeChatTintColor: #1f1f1e;
+    --SmartThemeUserMesBlurTintColor: rgba(44, 44, 42, 1);
+    --SmartThemeBotMesBlurTintColor: rgba(31, 31, 30, 1);
+    --SmartThemeShadowColor: rgba(0, 0, 0, 0);
+    --SmartThemeBorderColor: rgba(226, 225, 218, 0.15);
   }
 }
 
-/* ---------- base: background + font ---------- */
+/* ==========================================================================
+   基础：底色、字体、触摸
+   ========================================================================== */
+html {
+  -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  overflow-x: clip;   /* 横向不溢出（hallmark：clip，不是 hidden/100vw） */
+}
+
 body,
 #sheld,
 #chat,
-#chat .mes,
-#send_form {
+#form_sheld {
   background-color: var(--muse-bg);
   color: var(--muse-text);
-  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "SF Pro Text",
-    "Segoe UI", "Microsoft YaHei", sans-serif;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC",
+    "Hiragino Sans GB", "Segoe UI", "Microsoft YaHei", sans-serif;
+  font-size: 15px;
+  line-height: 1.7;
+  overflow-x: hidden;
 }
 
-/* Panels / drawers keep the same warm surface */
-#left-nav-panel,
-#right-nav-panel,
-.drawer,
-#character-panel,
-#world-info-panel,
-#advanced-formatting,
-#user-settings-block,
-#extensions_settings,
-.mes_block {
+/* flex 子元素 min-width: 0，否则长内容把布局撑爆 */
+#top-settings-holder > *,
+.mes .mes_text,
+.mes .mes_block,
+#send_form > *,
+.drawer-content > * {
+  min-width: 0;
+}
+
+/* #bg1 是宿主窗口背景层：只给底色，绝不动尺寸/定位（见文件头注释） */
+#bg1 {
   background-color: var(--muse-bg);
-  color: var(--muse-text);
-  border-color: var(--muse-border);
 }
 
-/* ---------- messages ---------- */
+::selection {
+  background: var(--muse-selection);
+  color: var(--muse-text);
+}
+
+/* 滚动链隔离：聊天区和输入框的滚动不带走整页（键盘打开时尤其重要） */
+#chat,
+#send_textarea {
+  overscroll-behavior: contain;
+}
+
+/* ==========================================================================
+   聊天区布局
+   ========================================================================== */
+#chat {
+  padding: 20px clamp(8px, 2vw, 28px) 6px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--muse-scrollbar) transparent;
+}
+
+/* 宽屏居中，像 Muse 桌面端；700px 是参考仓验证过的手机/桌面断点 */
+@media (min-width: 701px) {
+  #chat {
+    max-width: 768px;
+    margin-left: auto;
+    margin-right: auto;
+    padding-left: var(--muse-space-xl);
+    padding-right: var(--muse-space-xl);
+  }
+}
+
+/* ==========================================================================
+   消息：间距、气泡、层级
+   不设 overflow:hidden —— 消息内的弹出菜单不能被卡片裁掉
+   （参考仓 2.0.146 修过同类问题）。
+   ========================================================================== */
 .mes {
   border: none;
   border-radius: var(--muse-bubble-radius);
   box-shadow: none;
-  line-height: 1.65;
+  margin-bottom: var(--muse-space-xl);
+  padding: var(--muse-space-md) var(--muse-space-lg);
+  line-height: 1.7;
+  overflow: visible;
 }
 
-/* New message: fade + rise (also re-triggered by .muse-animated) */
-.mes,
-.mes.muse-animated {
-  animation: museFadeUp var(--muse-duration) var(--muse-ease) both;
-}
-@keyframes museFadeUp {
-  from { opacity: 0; transform: translateY(8px) scale(0.995); }
-  to   { opacity: 1; transform: translateY(0) scale(1); }
+.mes_block {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  overflow: visible;
 }
 
-/* User message: light grey rounded bubble */
+/* 选中态：柔和底色 + 14px 圆角，仍看得见 */
+.mes.selected {
+  background: var(--muse-bg-soft);
+  border-radius: 14px;
+}
+
+/* 用户消息：浅灰圆角气泡（保留，见文件头取舍说明） */
 .mes[is_user="true"],
 .mes.user_mes,
 .mes.user,
@@ -124,7 +394,7 @@ body,
   border-radius: var(--muse-bubble-radius);
 }
 
-/* AI message: clean, no background — like Muse */
+/* AI 消息：干净、无底色 —— Muse 的核心观感 */
 .mes[is_user="false"],
 .mes.bot_mes,
 .mes.bot,
@@ -133,87 +403,460 @@ body,
   box-shadow: none;
 }
 
-/* Message text colours */
-.mes_text,
-.mes .mes_text {
+/* 用户消息行：头像放右（宿主 .mes 是 flex 时才生效，否则无害） */
+.mes[is_user="true"] {
+  flex-direction: row-reverse;
+}
+.mes[is_user="true"] .ch_name {
+  justify-content: flex-end;
+}
+
+/* 名字行：头像 + 名字 + 时间，一行对齐 */
+.mes .ch_name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 2px;
+}
+.mes .name,
+.mes .name_text {
+  color: var(--muse-text-soft);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+/* 时间 / 楼层 / 计时 / Token：小、淡、克制 */
+.mes .mes_info,
+.mes .timestamp,
+.mes .mesIDDisplay,
+.mes .mes_timer,
+.mes .tokenCounterDisplay,
+.mes .swipes-counter {
+  color: var(--muse-text-faint);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.5;
+}
+.mes .mes_timer,
+.mes .tokenCounterDisplay,
+.mes .swipes-counter {
+  font-size: 11px;
+}
+
+/* 消息操作钮：平时淡，悬停/触摸时出现；窄屏不被挤出 */
+.mes .mes_buttons,
+.mes .extraMesButtons,
+.mes .mes_edit_buttons {
+  opacity: 0;
+  transition: opacity var(--muse-duration-fast) var(--muse-ease);
+}
+/* 触屏没有 hover：操作钮常显，否则手机上复制/重滑/编辑点不到 */
+@media (hover: none) {
+  .mes .mes_buttons,
+  .mes .extraMesButtons,
+  .mes .mes_edit_buttons {
+    opacity: 1;
+  }
+}
+.mes:hover .mes_buttons,
+.mes:focus-within .mes_buttons,
+.mes:hover .extraMesButtons,
+.mes:focus-within .extraMesButtons,
+.mes:hover .mes_edit_buttons,
+.mes:focus-within .mes_edit_buttons {
+  opacity: 1;
+}
+.mes .mes_buttons .menu_button,
+.mes .extraMesButtons .mes_button,
+.mes .mes_edit_buttons .menu_button {
+  min-width: 32px;
+  min-height: 32px;
+  padding: 6px;
+  border-radius: var(--muse-radius-pill);
+}
+.mes .extraMesButtons .mes_copy,
+.mes .extraMesButtons .mes_narrate,
+.mes .extraMesButtons .mes_create_bookmark,
+.mes .extraMesButtons .mes_create_branch {
+  color: var(--muse-text-soft);
+}
+.mes .extraMesButtons .mes_copy:hover,
+.mes .extraMesButtons .mes_narrate:hover {
   color: var(--muse-text);
 }
+
+/* 切换回复（swipe）：小圆点计数 + 32px 切换钮 */
+.mes .swipeRightBlock .swipe_right {
+  min-width: 32px;
+  min-height: 32px;
+  border-radius: var(--muse-radius-pill);
+  color: var(--muse-text-soft);
+}
+
+/* ==========================================================================
+   消息正文排版
+   字号用 1em：继承宿主 #chat 的字号，跟随酒馆“字体缩放”滑杆
+   （参考仓 2.0.8 修的正是写死 px 导致滑杆失效的问题）。
+   ========================================================================== */
+.mes_text,
+.mes_reasoning,
+.mes .mes_text {
+  color: var(--muse-text);
+  font-size: 1em;
+  line-height: 1.72;
+  overflow-wrap: break-word;
+  word-break: break-word;
+}
+
+.mes_text p,
+.mes_reasoning p,
+.mes .mes_text p {
+  margin: 0 0 0.75em;
+}
+.mes_text p:last-child,
+.mes_reasoning p:last-child,
+.mes .mes_text p:last-child {
+  margin-bottom: 0;
+}
+
+.mes_text h1,
+.mes_text h2,
+.mes_text h3,
+.mes_text h4,
+.mes_reasoning h1,
+.mes_reasoning h2,
+.mes_reasoning h3,
+.mes .mes_text h1,
+.mes .mes_text h2,
+.mes .mes_text h3,
+.mes .mes_text h4 {
+  color: var(--muse-text);
+  font-weight: 500;
+  letter-spacing: -0.026em;
+  line-height: 1.24;
+  margin: 1em 0 0.5em;
+}
+.mes_text h1, .mes_reasoning h1, .mes .mes_text h1 { font-size: 20px; }
+.mes_text h2, .mes_reasoning h2, .mes .mes_text h2 { font-size: 18px; }
+.mes_text h3, .mes_reasoning h3, .mes .mes_text h3 { font-size: 16px; }
+.mes_text h4, .mes .mes_text h4 { font-size: 15px; }
+
+.mes_text a,
+.mes_reasoning a,
+.mes .mes_text a {
+  color: var(--muse-accent-text);
+  text-decoration: none;
+  text-underline-offset: 3px;
+  border-bottom: 1px solid transparent;
+  transition: border-color var(--muse-duration-hover) var(--muse-ease);
+}
+.mes_text a:hover,
+.mes_reasoning a:hover,
+.mes .mes_text a:hover {
+  border-bottom-color: var(--muse-accent-text);
+}
+
+.mes_text em,
+.mes_text i,
+.mes_reasoning em,
+.mes_reasoning i,
 .mes .mes_text em,
 .mes .mes_text i {
   color: var(--muse-text-soft);
 }
+
+.mes_text q,
+.mes_reasoning q,
+.mes .mes_text q {
+  color: var(--muse-accent-text);
+}
+
+.mes_text strong,
+.mes_text b,
+.mes_reasoning strong,
+.mes .mes_text strong,
+.mes .mes_text b {
+  font-weight: 650;
+}
+
+.mes_text blockquote,
+.mes_reasoning blockquote,
 .mes .mes_text blockquote {
-  border-left: 3px solid var(--muse-accent-soft);
+  background: var(--muse-surface);
+  border-left: 3px solid var(--muse-accent-text);
+  border-radius: 0 var(--muse-radius-md) var(--muse-radius-md) 0;
   color: var(--muse-text-soft);
-  margin: 0.5em 0;
-  padding-left: 0.75em;
+  margin: 0.75em 0;
+  padding: 10px 14px;
 }
+.mes_text blockquote p,
+.mes_reasoning blockquote p,
+.mes .mes_text blockquote p {
+  margin-bottom: 0.4em;
+}
+
+.mes_text ul,
+.mes_text ol,
+.mes_reasoning ul,
+.mes_reasoning ol,
+.mes .mes_text ul,
+.mes .mes_text ol {
+  margin: 0.5em 0 0.75em;
+  padding-left: 1.4em;
+}
+.mes_text li,
+.mes_reasoning li,
+.mes .mes_text li {
+  margin-bottom: 0.3em;
+}
+.mes_text li::marker,
+.mes_reasoning li::marker,
+.mes .mes_text li::marker {
+  color: var(--muse-text-faint);
+}
+
+.mes_text hr,
+.mes_reasoning hr,
+.mes .mes_text hr {
+  border: none;
+  border-top: 1px solid var(--muse-border);
+  margin: 1em 0;
+}
+
+/* 行内代码：陶土字 + 暖底小圆角；代码块：整块圆角卡片 */
+.mes_text code,
+.mes_reasoning code,
 .mes .mes_text code {
-  background: var(--muse-bg-soft);
-  border-radius: 6px;
-  padding: 0.1em 0.35em;
-  font-size: 0.92em;
+  color: var(--muse-code-ink);
+  background: var(--muse-surface-2);
+  border: 1px solid var(--muse-border);
+  border-radius: var(--muse-radius-sm);
+  padding: 0.15em 0.4em;
+  font-size: 0.88em;
+  font-family: ui-monospace, "SF Mono", "Cascadia Code", Menlo, Consolas, monospace;
 }
+.mes_text pre,
+.mes_reasoning pre,
 .mes .mes_text pre {
   background: var(--muse-surface-2);
   border: 1px solid var(--muse-border);
-  border-radius: 12px;
-  padding: 0.75em 1em;
+  border-radius: var(--muse-radius-md);
+  padding: 14px;
+  margin: 0.75em 0;
+  overflow-x: auto;
+  scrollbar-width: thin;
 }
+.mes_text pre code,
+.mes_reasoning pre code,
 .mes .mes_text pre code {
   background: transparent;
+  border: none;
   padding: 0;
+  font-size: 13px;
+  line-height: 1.6;
 }
 
-/* Timestamps / names: faint, small */
-.mes .mes_info,
-.mes .timestamp,
-.mes .name {
-  color: var(--muse-text-faint);
-  font-size: 0.82em;
+/* 表格：发丝线、紧凑行高 */
+.mes_text table,
+.mes_reasoning table,
+.mes .mes_text table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 0.75em 0;
+  font-size: 14px;
+}
+.mes_text th,
+.mes_text td,
+.mes_reasoning th,
+.mes_reasoning td,
+.mes .mes_text th,
+.mes .mes_text td {
+  border-bottom: 1px solid var(--muse-border);
+  padding: 8px 10px;
+  text-align: left;
+  vertical-align: top;
+}
+.mes_text th,
+.mes_reasoning th,
+.mes .mes_text th {
+  color: var(--muse-text-soft);
+  font-weight: 600;
 }
 
-/* ---------- avatars: circular, pop-in ---------- */
+/* 图片 / 媒体：圆角、不溢出 */
+.mes_text img,
+.mes_reasoning img,
+.mes .mes_text img,
+.mes img {
+  max-width: 100%;
+  height: auto;
+  border-radius: var(--muse-radius-md);
+  display: block;
+  margin: 0.5em 0;
+}
+
+/* 折叠块 */
+.mes_text details,
+.mes_reasoning details,
+.mes .mes_text details {
+  border: 1px solid var(--muse-border);
+  border-radius: var(--muse-radius-md);
+  padding: 8px 12px;
+  margin: 0.75em 0;
+}
+.mes_text summary,
+.mes_reasoning summary,
+.mes .mes_text summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--muse-text-soft);
+}
+
+/* 思考过程：可折叠，展开后内部滚动、不带走整页
+   （max-height + overscroll 写法来自参考仓的手机端实测） */
+.mes_reasoning {
+  color: var(--muse-text-soft);
+  font-size: 0.92em;
+}
+.mes_reasoning_details[open] .mes_reasoning {
+  max-height: min(500px, 55dvh);
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* 流式生成中的消息：光标柔和呼吸 */
+.mes_text .streaming-cursor,
+.mes .mes_text .streaming-cursor {
+  display: inline-block;
+  width: 2px;
+  height: 1.1em;
+  background: var(--muse-text-soft);
+  vertical-align: text-bottom;
+  animation: museBlink 1s ease-in-out infinite;
+}
+@keyframes museBlink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.25; }
+}
+
+/* ==========================================================================
+   头像：36px 正方形盒子钉死，圆形裁切，发丝线描边、无投影
+   （参考仓 2.0.8：头像盒子多留的高度只用来对齐标题行，本体钉死
+   正方形；2.0.3：清掉酒馆原生黑色投影）
+   ========================================================================== */
+.mesAvatarWrapper {
+  flex: 0 0 36px;
+  width: 36px;
+  height: 36px;
+}
 .mes .avatar,
 .avatar,
 .avatar img,
 .mes .avatar img {
+  width: 36px;
+  height: 36px;
   border-radius: 50%;
-  border: none;
-  box-shadow: var(--muse-shadow);
-  animation: musePop 0.3s var(--muse-ease) both;
-}
-@keyframes musePop {
-  from { opacity: 0; transform: scale(0.85); }
-  to   { opacity: 1; transform: scale(1); }
+  border: 1px solid var(--muse-border);
+  box-shadow: none;
+  object-fit: cover;
+  flex-shrink: 0;
 }
 
-/* ---------- input: big rounded capsule ---------- */
+/* ==========================================================================
+   输入区：#form_sheld 是外层容器，#send_form 才是输入框卡片本体
+   （参考仓证实的结构；v1.1 错把 textarea 本身当卡片，已修正）
+   ========================================================================== */
+#form_sheld {
+  background-color: var(--muse-bg);
+  border-top: 1px solid var(--muse-border);
+  padding: var(--muse-space-md) var(--muse-space-lg);
+  /* env() 在 TT 宿主内恒为 0（宿主已消费安全区），仅作其他宿主防御 */
+  padding-bottom: calc(var(--muse-space-md) + env(safe-area-inset-bottom, 0px));
+}
+
+#send_form {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  background: var(--muse-surface);
+  border: 1px solid var(--muse-border);
+  border-radius: var(--muse-radius-input);
+  box-shadow: var(--muse-shadow-sm);
+  padding: 8px 10px;
+  /* 只过渡边框色 + transform；阴影不做动画（焦点态静态切换） */
+  transition: border-color var(--muse-duration-hover) var(--muse-ease),
+    transform var(--muse-duration) var(--muse-ease);
+}
+#send_form:focus-within {
+  border-color: var(--muse-border-strong);
+  box-shadow: var(--muse-shadow);
+  transform: translateY(-1px);
+}
+
 #send_textarea,
 #send_form textarea,
-textarea#send_textarea,
-#send_form .text_pole {
-  border-radius: 24px;
-  border: 1px solid var(--muse-border);
-  background: var(--muse-surface);
+textarea#send_textarea {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  max-height: 160px;
+  border: none;
+  background: transparent;
+  box-shadow: none;
   color: var(--muse-text);
-  box-shadow: var(--muse-shadow);
-  transition: border-color 0.2s var(--muse-ease),
-    box-shadow 0.25s var(--muse-ease),
-    transform 0.25s var(--muse-ease);
+  font-size: 1em;
+  line-height: 1.55;
+  padding: 11px 6px;
+  resize: none;
 }
 #send_textarea:focus,
 #send_form textarea:focus {
-  border-color: var(--muse-border-strong);
-  box-shadow: var(--muse-shadow-lg);
-  transform: translateY(-1px);
+  border: none;
+  box-shadow: none;
   outline: none;
 }
-#send_textarea::placeholder {
+#send_textarea::placeholder,
+#send_form textarea::placeholder {
   color: var(--muse-text-faint);
+  opacity: 0.8;
 }
 
-/* ---------- buttons: pill, hover scale, press shrink ---------- */
+/* 输入框两侧的图标钮：32px；QR 助手那一列预留足空间不溢出 */
+#leftSendForm > div,
+#rightSendForm > div:not(.mes_stop) {
+  width: 32px;
+  height: 32px;
+}
+#leftSendForm .fa-solid,
+#rightSendForm .fa-solid:not(#send_but) {
+  color: var(--muse-text-soft);
+  opacity: 0.82;
+  width: 30px;
+  height: 30px;
+  font-size: 15px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+#options_button {
+  width: 32px;
+  height: 32px;
+  margin-left: 2px;
+  font-size: 16px;
+}
+
+/* QR 表单项容器：保持静态定位，不参与绝对定位层 */
+#nonQRFormItems {
+  position: static;
+}
+
+/* ==========================================================================
+   按钮：胶囊、悬停放大、按压缩小；触摸目标 ≥ 32px 图标钮
+   ========================================================================== */
 button,
 .menu_button,
 .send_btn,
@@ -221,11 +864,14 @@ button,
 #options_button,
 input[type="button"],
 input[type="submit"] {
-  border-radius: 999px;
+  border-radius: var(--muse-radius-pill);
+  touch-action: manipulation;   /* 点按不触发双击缩放 */
+  /* 只过渡 transform / 背景 / 颜色 / 透明度；不 transition: all，
+     不动 box-shadow、width、height、margin、padding、top、left */
   transition: transform 0.18s var(--muse-ease),
-    background 0.2s var(--muse-ease),
-    opacity 0.2s var(--muse-ease),
-    box-shadow 0.2s var(--muse-ease);
+    background var(--muse-duration-hover) var(--muse-ease),
+    color var(--muse-duration-hover) var(--muse-ease),
+    opacity var(--muse-duration-hover) var(--muse-ease);
 }
 button:hover,
 .menu_button:hover {
@@ -235,87 +881,695 @@ button:active,
 .menu_button:active {
   transform: scale(0.96);
 }
+button:focus-visible,
+.menu_button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+[tabindex]:focus-visible,
+.drawer-toggle:focus-visible {
+  outline: 2px solid var(--muse-border-strong);
+  outline-offset: 2px;
+}
 
-/* Send button: solid black (light) / white (dark) round button */
+/* 发送钮：32px 陶土圆钮 —— Claude 的签名色（见文件头取舍说明） */
 #send_but {
+  width: 32px;
+  height: 32px;
+  min-width: 32px;
+  min-height: 32px;
+  padding: 0;
   background: var(--muse-accent);
-  color: var(--muse-bg);
+  color: var(--muse-on-accent);
   border: none;
-  box-shadow: var(--muse-shadow);
+  box-shadow: var(--muse-shadow-sm);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 #send_but:hover {
-  opacity: 0.92;
+  background: var(--muse-accent-hover);
+  transform: scale(1.06);
+}
+#send_but:active {
+  transform: scale(0.94);
 }
 
-/* Icon buttons in the message bar */
+/* 输入栏里的图标钮：透明底、淡色，悬停变实 */
 #send_form .menu_button,
-#chat .menu_button {
+#chat .menu_button,
+#form_sheld .menu_button {
   background: transparent;
   color: var(--muse-text-soft);
   border: none;
   box-shadow: none;
+  min-width: 36px;
+  min-height: 36px;
 }
-#send_form .menu_button:hover {
+#send_form .menu_button:hover,
+#chat .menu_button:hover,
+#form_sheld .menu_button:hover {
   color: var(--muse-text);
   background: var(--muse-accent-soft);
 }
 
-/* ---------- panels / drawers: slide in ---------- */
+/* ==========================================================================
+   顶栏与抽屉：36px 导航行、9px 圆角、扁平 + 发丝线
+   抽屉开合只用 transform（TT 已删高度动画，WebKit 不支持
+   calc-size()，高度过渡会在一半处跳变）；动画只挂在 openDrawer 上。
+   ========================================================================== */
+#top-settings-holder {
+  background-color: var(--muse-bg);
+  border-bottom: 1px solid var(--muse-border);
+}
+
+/* 抽屉栏模式（iOS 27.1+ 原生玻璃胶囊接管顶栏）：页面顶栏隐藏，
+   --topBarBlockSize 为 0，抽屉从栏所在的边平移滑入 */
+html[data-tt-drawer-bar] #top-settings-holder {
+  display: none;
+}
+html[data-tt-drawer-bar] {
+  --topBarBlockSize: 0;
+}
+
+/* 顶栏抽屉行：36px 高、9px 圆角、图标 20px、间距 12px */
+#top-settings-holder > .drawer {
+  height: 36px;
+  margin: 0;
+  flex: none;
+}
+#top-settings-holder > .drawer > .drawer-toggle {
+  box-sizing: border-box;
+  height: 36px;
+  min-height: 36px;
+  border-radius: 9px;
+  padding: 0 10px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0;
+  flex: none;
+}
+#top-settings-holder > .drawer > .drawer-toggle > .drawer-icon {
+  flex: 0 0 20px;
+  width: 20px;
+  height: 20px;
+  min-width: 20px;
+  max-width: 20px;
+  min-height: 20px;
+  max-height: 20px;
+  margin: 0 1px;
+}
+#top-settings-holder > .drawer > .drawer-toggle:hover {
+  background: var(--muse-bg-soft);
+}
+
+/* #top-bar 里的抽屉图标是 16px（与上条 20px 是两个位置，别混） */
+#top-bar .drawer-icon > .fa-solid,
+#top-bar .drawer-icon > .fa-regular,
+#top-bar .drawer-icon::before {
+  width: 16px;
+  height: 16px;
+  font-size: 16px;
+  line-height: 16px;
+  text-align: center;
+}
+
+/* 面板本体：扁平、发丝线、16px 圆角，不加阴影 */
+.drawer,
 #left-nav-panel,
 #right-nav-panel,
-.drawer,
+#character-panel,
+#world-info-panel,
+#advanced-formatting,
+#user-settings-block,
+#extensions_settings,
 .inline-drawer-content {
-  animation: museSlideIn 0.3s var(--muse-ease) both;
+  background-color: var(--muse-bg);
+  color: var(--muse-text);
+  border-color: var(--muse-border);
+  border-radius: var(--muse-radius-lg);
 }
-@keyframes museSlideIn {
-  from { opacity: 0; transform: translateX(-8px); }
+
+/* 打开时从左侧滑入；关闭态由宿主控制，不在这里做动画 */
+.drawer-content.openDrawer {
+  animation: museDrawerIn var(--muse-duration) var(--muse-ease) both;
+}
+@keyframes museDrawerIn {
+  from { opacity: 0; transform: translateX(-12px); }
   to   { opacity: 1; transform: translateX(0); }
 }
 
-/* Drawer headers / toggles */
+/* 抽屉标题 / 开关行 */
 .inline-drawer-header {
-  border-radius: 12px;
-  transition: background 0.2s var(--muse-ease);
+  border-radius: 9px;
+  padding: 10px 12px;
+  transition: background var(--muse-duration-fast) var(--muse-ease);
 }
 .inline-drawer-header:hover {
   background: var(--muse-bg-soft);
 }
-
-/* ---------- typing indicator: three bouncing dots ---------- */
-.typing-indicator span,
-.mes_typing span,
-.mes .typing-indicator span {
-  display: inline-block;
-  animation: museDots 1.2s infinite ease-in-out;
-}
-.typing-indicator span:nth-child(2),
-.mes_typing span:nth-child(2) { animation-delay: 0.15s; }
-.typing-indicator span:nth-child(3),
-.mes_typing span:nth-child(3) { animation-delay: 0.3s; }
-@keyframes museDots {
-  0%, 60%, 100% { transform: translateY(0); opacity: 0.4; }
-  30%           { transform: translateY(-4px); opacity: 1; }
+.inline-drawer-toggle {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
 }
 
-/* ---------- selects / inputs in settings ---------- */
+/* 最近对话列表：36px 行、9px 圆角，名字 15px/500、预览 14px/淡 */
+.recentChat {
+  min-height: 36px;
+  border-radius: 9px;
+  padding: 0 10px;
+  transition: background var(--muse-duration-fast) var(--muse-ease);
+}
+.recentChat:hover {
+  background: var(--muse-bg-soft);
+}
+.recentChat .characterName {
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--muse-text-soft);
+}
+.recentChat .chatPreview {
+  font-size: 14px;
+  color: var(--muse-text-faint);
+}
+
+/* ==========================================================================
+   侧栏：Muse 式左侧栏（v1.2.0）
+   宿主的 #top-settings-holder 本来就是左侧栏容器（.drawer 直系子元素
+   就是全部面板，Claude Web 也是拿它当侧栏的），我们只是把它从图标条
+   加宽成 280px 的 Muse 侧栏：品牌 + 搜索 + 新对话 + 分组导航 +
+   底部用户/设置。面板内容一律不动，打开时以第二列形式出现在侧栏
+   右侧；手机 / 抽屉栏模式下恢复宿主原生抽屉行为，只换皮肤。
+
+   布局假设（需真机验证）：#sheld 是主区容器，侧栏 fixed 后主区用
+   margin-left 让位；若宿主把 #top-settings-holder 放在 #sheld 的
+   flex 流里，fixed 会把它移出流，margin-left 同样补位 —— 两种
+   情况都成立；若 #top-bar 在 #sheld 之外，它需要同样的 margin，
+   目前只给了 #sheld，真机上若顶栏被侧栏盖住就补一条。
+   ========================================================================== */
+
+/* 注入元素的通用样式（所有宽度下都生效，手机菜单里也一样） */
+.muse-sidebar-brand {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 4px 0 12px;
+  order: 0;
+}
+.muse-sidebar-wordmark {
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--muse-text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.muse-sidebar-collapse {
+  flex: 0 0 36px;
+  width: 36px;
+  height: 36px;
+  min-width: 36px;
+  min-height: 36px;
+  padding: 0;
+  font-size: 18px;
+  line-height: 1;
+  color: var(--muse-text-soft);
+  background: transparent;
+  border: none;
+}
+.muse-sidebar-collapse:hover {
+  color: var(--muse-text);
+  background: var(--muse-nav-hover);
+}
+
+.muse-sidebar-search {
+  order: 5;
+  padding: 4px 2px 8px;
+}
+.muse-sidebar-search input {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--muse-border);
+  border-radius: var(--muse-radius-pill);
+  background: var(--muse-surface);
+  color: var(--muse-text);
+  font-size: 14px;
+  transition: border-color var(--muse-duration-hover) var(--muse-ease);
+}
+.muse-sidebar-search input:focus {
+  border-color: var(--muse-border-strong);
+  outline: none;
+}
+.muse-sidebar-search input::placeholder {
+  color: var(--muse-text-faint);
+}
+
+.muse-sidebar-new {
+  order: 10;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  margin-bottom: 8px;
+  border: 1px solid var(--muse-border);
+  border-radius: var(--muse-radius-md);
+  background: var(--muse-surface);
+  color: var(--muse-text);
+  font-size: 14px;
+  font-weight: 500;
+  transition: background-color var(--muse-duration-hover) var(--muse-ease),
+    transform 0.18s var(--muse-ease);
+}
+.muse-sidebar-new:hover {
+  background: var(--muse-bg-soft);
+}
+.muse-sidebar-new .muse-plus {
+  font-size: 18px;
+  line-height: 1;
+  color: var(--muse-text-soft);
+}
+
+.muse-sidebar-section {
+  order: 100;
+  padding: 14px 12px 6px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--muse-text-faint);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.muse-sidebar-section[data-group="chat"] { order: 15; }
+.muse-sidebar-section[data-group="content"] { order: 35; }
+.muse-sidebar-section[data-group="settings"] { order: 85; }
+
+/* 导航行：44px 高、12px 圆角、150ms 悬停淡变；打开中的面板高亮 */
+#top-settings-holder > .drawer {
+  order: 100;   /* 未知抽屉（第三方扩展）默认排在已知分组之后，不抢顶 */
+  flex: none;
+  height: auto;   /* 覆盖 v1.1 顶栏模式的 height: 36px */
+  margin: 0;
+}
+#top-settings-holder > .drawer > .drawer-toggle {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 12px;
+  border: none;
+  border-radius: var(--muse-radius-md);
+  background: transparent;
+  color: var(--muse-text);
+  font-size: 14px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  overflow: hidden;
+  transition: background-color var(--muse-duration-hover) var(--muse-ease);
+}
+#top-settings-holder > .drawer > .drawer-toggle:hover {
+  background: var(--muse-nav-hover);
+}
+/* 打开中的面板：导航行高亮（:has 需 iOS 15.4+，低版本只是不高亮） */
+#top-settings-holder > .drawer:has(> .drawer-content.openDrawer) > .drawer-toggle {
+  background: var(--muse-nav-active);
+}
+#top-settings-holder > .drawer > .drawer-toggle .drawer-icon {
+  flex: 0 0 20px;
+  width: 20px;
+  height: 20px;
+  color: var(--muse-text-soft);
+}
+.muse-nav-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 搜索过滤：用户主动搜不到的导航行暂时收起，清空搜索即恢复。
+   这是搜索行为，不是删功能；CSS 里没有其他 display:none 规则
+   藏功能面板（见文件尾的自查说明）。 */
+#top-settings-holder > .drawer.muse-filtered-out {
+  display: none;
+}
+
+/* 分组排序：对话 → 内容 → 设置；用户/设置沉底 */
+#top-settings-holder > #rightNavHolder,
+#top-settings-holder > #right-nav-panel { order: 20; }
+#top-settings-holder > #left-nav-panel { order: 30; }
+#top-settings-holder > #rm_api_block { order: 40; }
+#top-settings-holder > #AdvancedFormatting { order: 50; }
+#top-settings-holder > #WorldInfo { order: 60; }
+#top-settings-holder > #Backgrounds { order: 70; }
+#top-settings-holder > #rm_extensions_block { order: 80; }
+#top-settings-holder > #persona-management-button,
+#top-settings-holder > #PersonaManagement {
+  order: 900;
+  margin-top: auto;
+}
+#top-settings-holder > #user-settings-button,
+#top-settings-holder > #user-settings-block,
+#top-settings-holder > #sys-settings-button { order: 910; }
+
+/* 收起后的展开钮（Claude Web 的 mini-rail 做法：代理按钮，不动宿主） */
+.muse-rail-mini {
+  position: fixed;
+  left: 12px;
+  top: 12px;
+  z-index: 40;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid var(--muse-border);
+  border-radius: 50%;
+  background: var(--muse-surface);
+  color: var(--muse-text-soft);
+  font-size: 18px;
+  line-height: 1;
+  box-shadow: var(--muse-shadow-sm);
+  opacity: 0;
+  visibility: hidden;   /* 透明时也不可 Tab 到 */
+  pointer-events: none;
+  transform: translateX(-8px);
+  transition: opacity var(--muse-duration-fast) var(--muse-ease),
+    transform var(--muse-duration-fast) var(--muse-ease),
+    visibility 0s var(--muse-duration-fast);
+}
+html[data-muse-sidebar="collapsed"] .muse-rail-mini {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transform: translateX(0);
+  transition: opacity var(--muse-duration-fast) var(--muse-ease),
+    transform var(--muse-duration-fast) var(--muse-ease),
+    visibility 0s 0s;
+}
+/* 手机上不用它：手机侧栏有自己的汉堡钮，同位置会重叠 */
+@media (max-width: 700px) {
+  .muse-rail-mini {
+    display: none;
+  }
+}
+
+/* ── 手机侧栏浮层（v1.2.0 自查补的）──
+   TT iOS 的抽屉栏模式（html[data-tt-drawer-bar]）会把
+   #top-settings-holder 整个隐藏，桌面侧栏在手机上看不到。
+   所以 ≤700px 且抽屉栏模式时，另起一个独立的侧栏浮层：左上角
+   出现一个 44px 汉堡钮，点开后侧栏从左侧滑入（transform 300ms），
+   里面的每一项都是代点原生抽屉开关的代理按钮，面板仍以宿主
+   原生的 100dvh 抽屉形式打开 —— 功能一个不少。
+   不是抽屉栏模式时（宿主自己的手机菜单可用），浮层不出现，
+   避免两个侧栏打架。 */
+.muse-mobile-menu,
+.muse-mobile-sidebar,
+.muse-mobile-scrim {
+  display: none;
+}
+@media (max-width: 700px) {
+  html[data-tt-drawer-bar] .muse-mobile-menu {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    position: fixed;
+    left: 12px;
+    top: calc(12px + env(safe-area-inset-top, 0px));
+    z-index: 45;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 1px solid var(--muse-border);
+    border-radius: 50%;
+    background: var(--muse-surface);
+    color: var(--muse-text);
+    font-size: 20px;
+    line-height: 1;
+    box-shadow: var(--muse-shadow-sm);
+  }
+  html[data-tt-drawer-bar] .muse-mobile-scrim {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 48;
+    background: rgba(18, 18, 18, 0.32);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity var(--muse-duration) var(--muse-ease);
+  }
+  html[data-tt-drawer-bar] .muse-mobile-sidebar {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    position: fixed;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    z-index: 49;
+    width: min(280px, 85vw);
+    padding: 12px 10px calc(12px + env(safe-area-inset-bottom, 0px));
+    background: var(--muse-sidebar-bg);
+    border-right: 1px solid var(--muse-border);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    transform: translateX(-105%);
+    visibility: hidden;   /* 关着时不可 Tab 到里面 */
+    transition: transform var(--muse-duration) var(--muse-ease),
+      visibility 0s var(--muse-duration);
+    will-change: transform;
+  }
+  html[data-tt-drawer-bar][data-muse-mobile-sidebar="open"] .muse-mobile-sidebar {
+    transform: translateX(0);
+    visibility: visible;
+    transition: transform var(--muse-duration) var(--muse-ease),
+      visibility 0s 0s;
+  }
+  html[data-tt-drawer-bar][data-muse-mobile-sidebar="open"] .muse-mobile-scrim {
+    opacity: 1;
+    pointer-events: auto;
+  }
+  .muse-mobile-sidebar .muse-sidebar-brand {
+    padding-left: 12px;
+  }
+  .muse-mobile-nav {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    min-height: 44px;
+    padding: 0 12px;
+    border: none;
+    border-radius: var(--muse-radius-md);
+    background: transparent;
+    color: var(--muse-text);
+    font-size: 14px;
+    font-weight: 500;
+    text-align: left;
+    overflow: hidden;
+    transition: background-color var(--muse-duration-hover) var(--muse-ease);
+  }
+  .muse-mobile-nav:hover {
+    background: var(--muse-nav-hover);
+  }
+  .muse-mobile-nav .muse-nav-label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .muse-mobile-close {
+    flex: 0 0 36px;
+    width: 36px;
+    height: 36px;
+    min-width: 36px;
+    min-height: 36px;
+    padding: 0;
+    font-size: 18px;
+    line-height: 1;
+    color: var(--muse-text-soft);
+    background: transparent;
+    border: none;
+  }
+}
+
+/* ── 桌面侧栏模式：≥701px 且不是抽屉栏模式 ── */
+@media (min-width: 701px) {
+  html:not([data-tt-drawer-bar]) #top-settings-holder {
+    position: fixed;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: var(--muse-sidebar-width);
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 12px 10px calc(12px + env(safe-area-inset-bottom, 0px));
+    background: var(--muse-sidebar-bg);
+    border-right: 1px solid var(--muse-border);
+    border-bottom: none;   /* 覆盖 v1.1 顶栏模式的下边框 */
+    border-radius: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+    overscroll-behavior: contain;
+    z-index: 30;
+    will-change: transform;
+    transition: transform var(--muse-duration) var(--muse-ease);
+  }
+  /* 主区让位：margin 静态切换，不做动画（动画只动 transform） */
+  html:not([data-tt-drawer-bar]) #sheld {
+    margin-left: var(--muse-sidebar-width);
+  }
+  /* 收起：侧栏先以 transform 平移出去（300ms），主区 margin 由
+     index.js 在动画结束后再切换 —— 全程没有布局抖动 */
+  html:not([data-tt-drawer-bar])[data-muse-sidebar="collapsed"] #top-settings-holder {
+    transform: translateX(calc(-1 * (var(--muse-sidebar-width) - var(--muse-sidebar-collapsed))));
+  }
+  html:not([data-tt-drawer-bar])[data-muse-sidebar="collapsed"][data-muse-sidebar-shift="collapsed"] #sheld {
+    margin-left: var(--muse-sidebar-collapsed);
+  }
+  /* 收起态：注入元素淡出（只动 opacity，不 display:none 功能区） */
+  html:not([data-tt-drawer-bar])[data-muse-sidebar="collapsed"] #top-settings-holder .muse-sidebar-wordmark,
+  html:not([data-tt-drawer-bar])[data-muse-sidebar="collapsed"] #top-settings-holder .muse-sidebar-search,
+  html:not([data-tt-drawer-bar])[data-muse-sidebar="collapsed"] #top-settings-holder .muse-sidebar-new,
+  html:not([data-tt-drawer-bar])[data-muse-sidebar="collapsed"] #top-settings-holder .muse-sidebar-section,
+  html:not([data-tt-drawer-bar])[data-muse-sidebar="collapsed"] #top-settings-holder .muse-sidebar-collapse {
+    opacity: 0;
+    visibility: hidden;   /* 移出屏外的控件不可 Tab 到 */
+    pointer-events: none;
+  }
+  html:not([data-tt-drawer-bar])[data-muse-sidebar="collapsed"] #top-settings-holder .muse-sidebar-brand {
+    justify-content: center;
+    padding: 0;
+  }
+
+  /* 面板以第二列打开：固定在侧栏右侧，300ms transform + opacity 滑入。
+     桌面规则比文件下方通用的 .drawer-content.openDrawer 动画更具体，
+     因此桌面用这条，手机用那条，不会双重动画。 */
+  html:not([data-tt-drawer-bar]) #top-settings-holder > .drawer > .drawer-content.openDrawer {
+    position: fixed;
+    left: var(--muse-sidebar-width);
+    top: 0;
+    bottom: 0;
+    width: min(360px, calc(100vw - var(--muse-sidebar-width)));
+    max-width: none;
+    background: var(--muse-bg);
+    border-right: 1px solid var(--muse-border);
+    border-radius: 0;
+    padding: 16px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    z-index: 20;
+    will-change: transform, opacity;
+    animation: musePanelIn var(--muse-duration) var(--muse-ease) both;
+  }
+  html:not([data-tt-drawer-bar])[data-muse-sidebar-shift="collapsed"] #top-settings-holder > .drawer > .drawer-content.openDrawer {
+    left: var(--muse-sidebar-collapsed);
+    width: min(360px, calc(100vw - var(--muse-sidebar-collapsed)));
+  }
+}
+@keyframes musePanelIn {
+  from { opacity: 0; transform: translateX(-12px); }
+  to   { opacity: 1; transform: translateX(0); }
+}
+
+/* ── 顶栏：Muse 式极简顶栏 ── */
+#top-bar {
+  background: var(--muse-bg);
+  border-bottom: 1px solid var(--muse-border);
+  min-height: 56px;
+  padding: 0 12px;
+}
+#top-bar .drawer-icon > .fa-solid,
+#top-bar .drawer-icon > .fa-regular,
+#top-bar .drawer-icon::before {
+  color: var(--muse-text-soft);
+}
+
+/* ── 桌面输入框与聊天列同宽、居中 ── */
+@media (min-width: 701px) {
+  #form_sheld {
+    max-width: 768px;
+    margin-left: auto;
+    margin-right: auto;
+    border-top: none;
+    padding-left: var(--muse-space-xl);
+    padding-right: var(--muse-space-xl);
+  }
+}
+
+/* ==========================================================================
+   弹窗：16px 圆角、弹窗阴影、内部滚动；按钮区不压缩
+   （参考仓 2.0.146：头像裁剪弹窗的按钮曾被压出屏幕 —— 按钮区
+   flex-shrink: 0；2.0.143：弹窗高度为 0 只剩遮罩 —— 内容区
+   给 max-height + 自己滚动，不依赖宿主高度）
+   ========================================================================== */
+.popup-content {
+  background: var(--muse-surface);
+  color: var(--muse-text);
+  border: 1px solid var(--muse-border);
+  border-radius: var(--muse-radius-lg);
+  box-shadow: var(--muse-shadow-lg);
+  max-height: min(80dvh, 640px);
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.popup-content .popup-button-ok,
+.popup-content .popup-button-cancel,
+.popup-content button {
+  flex-shrink: 0;
+}
+
+/* ==========================================================================
+   表单控件：输入框、选择框、滑杆、开关
+   ========================================================================== */
 select.text_pole,
 input.text_pole,
 textarea.text_pole {
   background: var(--muse-surface);
   color: var(--muse-text);
   border: 1px solid var(--muse-border);
-  border-radius: 12px;
+  border-radius: var(--muse-radius-md);
+  min-height: 36px;
+  padding: 8px 12px;
+  font-size: 14px;
+  transition: border-color var(--muse-duration-hover) var(--muse-ease);
 }
 select.text_pole:focus,
-input.text_pole:focus {
+input.text_pole:focus,
+textarea.text_pole:focus {
   border-color: var(--muse-border-strong);
+  box-shadow: var(--muse-shadow-sm);
   outline: none;
 }
 
-/* ---------- our settings panel ---------- */
+/* 滑杆 / 开关：陶土强调色 */
+input[type="range"] {
+  accent-color: var(--muse-accent);
+  height: 32px;
+}
+input[type="checkbox"] {
+  accent-color: var(--muse-accent);
+  width: 18px;
+  height: 18px;
+}
+
+/* ==========================================================================
+   本扩展的设置面板
+   ========================================================================== */
 .muse-theme-settings .muse-theme-note {
   color: var(--muse-text-soft);
-  font-size: 0.9em;
+  font-size: 13px;
+  line-height: 1.6;
   margin: 0.25em 0 0.75em;
 }
 .muse-theme-settings .muse-theme-row {
@@ -323,30 +1577,117 @@ input.text_pole:focus {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
+  min-height: 44px;
   padding: 8px 0;
   border-top: 1px solid var(--muse-border);
 }
 .muse-theme-settings .muse-theme-row span {
   color: var(--muse-text);
+  font-size: 14px;
 }
 .muse-theme-settings input[type="range"] {
   accent-color: var(--muse-accent);
 }
 
-/* ---------- scrollbars: thin, faint ---------- */
+/* ==========================================================================
+   打字指示器：三点跳动，贴底
+   ========================================================================== */
+.typing_indicator,
+.typing-indicator {
+  position: sticky;
+  bottom: 10px;
+  color: var(--muse-text-soft);
+  background: transparent;
+  border: none;
+}
+.typing-indicator span,
+.typing_indicator span,
+.mes_typing span,
+.mes .typing-indicator span {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--muse-text-faint);
+  animation: museDots 1.2s infinite ease-in-out;
+}
+.typing-indicator span:nth-child(2),
+.typing_indicator span:nth-child(2),
+.mes_typing span:nth-child(2) { animation-delay: 0.15s; }
+.typing-indicator span:nth-child(3),
+.typing_indicator span:nth-child(3),
+.mes_typing span:nth-child(3) { animation-delay: 0.3s; }
+@keyframes museDots {
+  0%, 60%, 100% { transform: translateY(0); opacity: 0.4; }
+  30%           { transform: translateY(-4px); opacity: 1; }
+}
+
+/* ==========================================================================
+   滚动条：细、淡
+   ========================================================================== */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(128, 128, 128, 0.35);
-  border-radius: 999px;
+  background: var(--muse-scrollbar);
+  border-radius: var(--muse-radius-pill);
 }
 ::-webkit-scrollbar-track {
   background: transparent;
 }
 
-/* ---------- animations off ---------- */
+/* ==========================================================================
+   手机（≤700px）：抽屉全宽、从左侧滑入、顶部避开 56px 手机顶栏
+   ========================================================================== */
+@media (max-width: 700px) {
+  #left-nav-panel,
+  #right-nav-panel,
+  #top-settings-holder > .drawer {
+    width: 100vw;
+    max-width: 100vw;
+    border-radius: 0;
+  }
+  .drawer-content {
+    padding-top: 12px;
+  }
+  /* 输入框卡片在手机上更圆一点，像 Muse 的胶囊输入框 */
+  #send_form {
+    border-radius: var(--muse-radius-input);
+  }
+  /* 聊天区左右留白收窄，字多一点 */
+  #chat {
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+}
+
+/* ==========================================================================
+   动画：只给新消息节点（.muse-animated 由 index.js 的
+   MutationObserver 在节点新增时打上）。虚拟化反复挂载节点时，
+   已有消息不会反复淡入 —— 见文件头注释。
+   全部只用 transform / opacity。
+   ========================================================================== */
+.mes.muse-animated {
+  will-change: transform, opacity;
+  animation: museFadeUp var(--muse-duration-slow) var(--muse-ease) both;
+}
+@keyframes museFadeUp {
+  from { opacity: 0; transform: translateY(8px) scale(0.995); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.mes.muse-animated .avatar {
+  animation: musePop var(--muse-duration) var(--muse-ease) both;
+}
+@keyframes musePop {
+  from { opacity: 0; transform: scale(0.85); }
+  to   { opacity: 1; transform: scale(1); }
+}
+
+/* ==========================================================================
+   动画关闭：扩展开关 + 系统减弱动态，两者都生效
+   ========================================================================== */
 :root[data-muse-animations="off"] *,
 :root[data-muse-animations="off"] *::before,
 :root[data-muse-animations="off"] *::after {
@@ -354,12 +1695,13 @@ input.text_pole:focus {
   transition: none;
 }
 
-/* ---------- reduced motion: respect the OS ---------- */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
   *::after {
-    animation: none;
-    transition: none;
+    animation-duration: 0.01ms;
+    animation-iteration-count: 1;
+    transition-duration: 0.01ms;
+    scroll-behavior: auto;
   }
 }
