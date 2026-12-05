@@ -226,3 +226,54 @@
 - 若 Q7（面板挂载点与盒模型）有真机数据，补抽屉面板定位规则；iPad 档可随之定稿。
 - 若启发式两处未命中，改走真机 DOM 探针（在扩展内打日志或截图比对），不再猜选择器。
 - 若用户要聊天历史列表，单独做一版（需真机确认聊天列表节点的挂载方式），不塞进 v3 的修补轮。
+
+---
+
+## v3.1.0 审计（2026-12-05，源码 + 探针打底重做）
+
+**范围：** style.css / index.js 按 `design/tt-source-dom-map.md` §§7/9 重写；
+`themes/ChatGPT.json` 不动（34 字段，`chat_display: 0`、`fast_ui_mode: true`、
+`avatar_style: 0` 均保持 v3.0.0）；manifest 3.1.0；新增
+`design/gpt-1to1-table.md`；DOM 图补 §9.5（4 处 `!important`）与 §9.6
+（D-1–D-10 实施决定）；计划 §10.5 补 10–18 项；README 同步。
+**透镜分工（本节）：Jobs** 审 1:1 像不像、砍什么；**Karpathy** 审机制是否
+最简单；**Graham** 审范围（先能用、不塞新功能）。每遍末尾标注决定透镜。
+
+| 遍 | 透镜 / 主题 | 结论与发现 | 处理 |
+|---|---|---|---|
+| 61 | Jobs：1:1 设计 | 逐行核对 `gpt-1to1-table.md`：26 行组件，20 行 Match/Near match，6 行强制偏差（顶栏条、红条、选中态、系统消息、卡片、新对话/对话列表）均有源码/探针强制理由；无自创组件、无 Muse/Claude 残余。**发现：** 用户气泡最大宽 v3 是 78%，S3 实测 70%；侧栏悬停 v3 是 `#EFEFEF` [E]，S2 实测 `#ECECEC` | 气泡改 70%；悬停改 `#ECECEC`（Jobs：像素级就按实测值，不留估计值） |
+| 62 | Karpathy：工程简单 | 变量层选 CSS `!important` 而非 JS + 重断言 observer（无竞态、零 observer）；`#mes_stop` 跟宿主走、删 `gpt-generating` 第二真相来源；顶栏量高机制整段删除；黑条文本匹配复用既有 chat observer，不新增 observer。**发现：** 删 `measureTopBar`/`watchTopBar`/`topbarObserver`/`updateGeneratingState`/`watchStopButton`/`generationSubscribed`/`stopObserver`，净删约 120 行 JS | 已删；冒烟 32 断言全过（Karpathy：删代码就是修 bug） |
+| 63 | Graham：范围 | 无新功能：`chat_display` 保持 0（不改气泡模型）；不自造对话历史列表；黑条只做最后手段；主题颜色选择器被 `!important` 压住是已知限制而非待修项 | 不改代码；记入 README（Graham：先让核心像，再谈别的） |
+| 64 | 静态终扫 | node --check OK；manifest + 主题 JSON 合法；CSS 括号 154/154；`!important` 声明 15 条 / 恰 4 处（变量层 10 条、`#bg1` 1 条、标题栏 1 条、红条 3 条）；`transition: all` 0；`@layer` 0；`100vh` 0；`send_button` 0；Claude/Muse token 0；深色分支 0；UA 嗅探 0；网络/数据/支付代码 0；`will-change` 声明 3 处（侧栏、新消息、scrim）；动画宽/高/margin/padding/top/left/box-shadow 0 | 全绿 |
+| 65 | 选择器核实（源码 + 探针） | 20 个 id 选择器全部 SRC-OK（9 面板 + 顶栏/聊天/输入框/红条/`#bg1`）；9 面板全部 PROBE-OK；rbt 类名逐字取自探针；`#bg_custom` 源码 0 命中（死规则）；`#extensionsMenu` + `.list-group-item` 有源码佐证（`extensions.js:268,933`、`index.html:6784`） | 删 `#bg_custom` 规则；其余保留 |
+| 66 | 特异性与加载顺序 | 扩展 CSS 由 `addExtensionStyle` 以 `<link>` 追加到 `<head>`（`asset-loader.js:137`），在全部宿主 CSS 之后，等特异性时后来者赢；`html.gpt-theme body …`（≥(1,1,2)）胜过宿主 `#id`（1,0,0）；`.mes.selected` (1,3,2) 胜过宿主 (1,1,1)；无 `@layer` | 无修复 |
+| 67 | iOS（390x763 @3x 主视口） | 19 条 `:hover` 全在 `@media (hover:hover) and (pointer:fine)` 块内（程序核实，无一漏网）；`:active` 覆盖侧栏/抽屉条/汉堡/发送/停止/标题栏 X；输入 16px 下限（3 处 16px + 输入框 17px）；触摸目标 ≥44px（抽屉条、标题栏 X、设置分段钮）；安全区 `env()` 全带 `0px` fallback；`100vh` 0；`visualViewport` 键盘守卫保留；`meta theme-color` 改白。**发现：** `#labModeWarning:hover` 起初写在 §8 未入媒体块 | 移入 §13 媒体块（Jobs：规则写了就要守，否则等于没写） |
+| 68 | 键盘 / 输入框 | `decideComposerOffset` 保留（`#form_sheld` 实测，fallback 76px）；`#send_textarea` 17px、`field-sizing: content`、`max-height: 50dvh` 均为宿主值，主题不改；iOS 聚焦同步 `focus({preventScroll:true})` 保留；宿主 `index.html:8` 已设 `viewport-fit=cover` + `interactive-widget=resizes-content`，故 `env()` 有效 | 无修复 |
+| 69 | 抽屉 / 顶栏 | 9 面板 `:is()` 列表与源码/探针一致；rbt 标题栏 5 条规则（背景 `!important` + 标题/副注/X）；红条 `#labModeWarning` 3 条 `!important`（背景/文字/悬停）；顶栏条变量层 + 元素规则双保险；`#top-bar` 只剩背景/边框/flex 居中，无标题规则 | 无修复 |
+| 70 | 聊天 / 气泡 / 动画 | `[is_user]` 是唯一用户/助手判据（`script.js:3652`，`.mes` 无用户类）；用户气泡 `#F4F4F4`、24px、70%；助手无气泡；`.mes.selected` 浅色；`smallSysMes` 保持宿主居中 0.9×（不另画）；入场 280ms 只播一次（`mesid` 去重 + 剪枝）；减弱动效与动画开关生效 | 气泡 70%（见 61 遍） |
+| 71 | 设置 / 斜杠 / 卸载 | 恰 3 项设置；`installSlashCommand` 命名修复保留（G1）；teardown 删 5 个自有节点、清 class、清 body 变量、清 `documentElement` 变量、恢复 `meta theme-color`、断开 2 个 observer、解绑 resize/Escape；**发现：** teardown 曾清 `mes_stop` 的 `data-gpt-watched`（该标记已随 `watchStopButton` 删除而无意义） | teardown 改为只清 `send_textarea` 标记；补 `SMART_VARS` 清除与 meta 恢复 |
+| 72 | 冒烟测试 + 跨文件一致 | `design/gpt-smoke-test.js` 32 项断言全过（含新增 5 项：`documentElement` 四变量写入 + teardown 清除）；manifest 3.1.0 与 index.js `VERSION` 一致；README/计划/DOM 图版本号与变化清单一致；`themes/ChatGPT.json` 未动（34 字段复核）；`design/gpt-1to1-table.md` 来源链接逐条可打开（S1/S2/S3 当日抓取） | 无修复；门 3 通过 |
+| 73 | 对比度 / 无障碍 | 文字 token 未变（`#0D0D0D`/`#5D5D5D`/`#8F8F8F` on `#FFFFFF`，v3.0.0 复核 19.44:1 / 7:1 / 占位仅用）；焦点 `:focus-visible` 2px 描边保留；按钮均有 `aria-label`；`user-select: none` 只在按钮上，正文可复制 | 无修复 |
+| 74 | 修复后复核（终扫重跑） | 64 遍终扫重跑全绿（`!important` 15 条 / 4 处；`:hover` 19 条全在媒体块内；括号 154/154）；冒烟 32 断言全过；`git` 无本地仓库——推送走 github push-files CLI + NUL 清单（v2/v3 同款方法），推后核对远端 commit | 无修复 |
+
+**修复表（v3.1.0，H1–H9）：**
+
+| # | 修复 | 来源遍 | 状态 |
+|---|---|---|---|
+| H1 | 用户气泡最大宽 78% → 70%（S3 实测） | 61、70 | 已修 |
+| H2 | 侧栏悬停 `#EFEFEF` → `#ECECEC`（S2 实测） | 61 | 已修 |
+| H3 | 删顶栏量高机制（`measureTopBar`/`watchTopBar`/`--gpt-topbar-h`）与 `gpt-generating` JS 机制 | 62 | 已修，冒烟验证 |
+| H4 | 删 `#bg_custom` 死规则 | 65 | 已修 |
+| H5 | `#labModeWarning:hover` 移入 hover 媒体块 | 67 | 已修，程序核实 19/19 在块内 |
+| H6 | teardown 补 `documentElement` 变量清除 + `meta theme-color` 恢复；删无意义的 `mes_stop` 标记清除 | 71 | 已修，冒烟验证 |
+| H7 | 变量层机制定为 CSS `!important`（主）+ JS `setProperty`（备），不做重断言 observer | 62 | 已定，记入 DOM 图 §9.6 D-1 |
+| H8 | `!important` 由 3 处增至 4 处（抽屉标题栏内联背景） | 67 | 已定，记入 DOM 图 §9.5 |
+| H9 | `chat_display` 保持 0，不改气泡模型 | 63 | 接受（不改代码），记入 DOM 图 §9.6 D-2 |
+
+**Stage 4 结论：14 遍（61–74）通过，门 3 通过，v3.1.0 可推送。**
+
+**仍待真机验收（不阻塞推送，见计划 §7 清单 ①–⑨ + README 已知限制）：**
+iPhone 390x763 上逐项核对——抽屉标题栏变白（9 个）、红条变浅灰、顶栏条与
+输入框变白（`body.no-blur` 下）、黑条文本匹配、键盘弹出不遮输入框、
+`.mes.selected` 浅色、头像圆形、长聊天滚动不重播。其余结论均为静态/模拟，
+v2 的教训就是“没上真机等于没做”。

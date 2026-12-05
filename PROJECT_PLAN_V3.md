@@ -432,3 +432,109 @@ JS 运行时实测 `#top-bar` / `#top-settings-holder` 高度写入 CSS 变量�
 ---
 
 *计划完。下一步：按 §4 WBS 执行，Stage 2 设计先行，门 1.5 自评通过后进入 Stage 3；Stage 4 审计通过后推送 v3.0.0；最后只汇报一次。*
+
+---
+
+## 10. 附录：v3.1.0 — 源码 + 探针打底的重做（2026-12-05 新增）
+
+### 10.1 为什么有 v3.1.0
+
+v3.0.0 已推送，但它仍是"启发式兜底"做法：选择器来自文档与参考仓库的静态探查，
+黑条/红条靠计算样式猜。用户随后给了两样决定性的东西：
+
+- **TT 酒馆源码**：https://github.com/Darkatse/TauriTavern（已克隆到
+  `~/workspace/tt-tavern-src/`，2.5.1，与用户手机 dev 构建 `a59416f39b39` 同版本）。
+- **真机探针 dump**：`v2-reference/real-device-probe-20261205.json`（5.3 MB，用户手机
+  2026-12-05 00:07 UTC 扫描，390x763 @3x，6000 节点）。
+
+v3.1.0 的规则：**每一个选择器必须来自源码和/或探针**，猜的不许作为主机制；
+启发式只允许在源码与探针同时沉默的地方作有记录的最后手段。样式目标不变
+（ChatGPT 官网浅色），只改正确性。
+
+### 10.2 源码 + 探针锁定的事实（详见 `design/tt-source-dom-map.md`）
+
+1. 主题颜色是 CSS 变量：`--SmartTheme*` 写在 `documentElement` 上
+   （`power-user.js:1068-1089`），抽屉/按钮/输入框/顶栏全读这些变量。
+   **v3.1.0 第一层必须是往变量里写浅色值**，v3 只写元素规则是结构性失误。
+2. 每个抽屉面板首个子元素是运行时注入的 `header.rbt-titlebar.rbt-sheet-head`
+   （探针实测 9 个面板全有，底色 `rgb(23,22,20)`），源码里零命中——原生壳注入，
+   v3 完全没覆盖。v3.1.0 必须按探针原文写规则。
+3. 实验室红条已锁定：`#labModeWarning.redWarningBG`（`index.html:96`，
+   `power-user.js:595` 控制显隐），宿主用 `!important`
+   （`style.css:3976`，`--crimson70a: rgba(100,0,0,0.7)`）。v3 的中和器因 `r>100`
+   阈值（实测 r=100）与宿主 `!important` 两次错过。v3.1.0 用限定在该 id 上的
+   `!important` 规则（红线破例，有书面理由），绝不全局动 `.redWarningBG`
+   （删除按钮共用该类）。
+4. "数据库助手 (0)" 黑条：源码与探针均为 **0 命中**，不是核心 TT 的东西，是用户
+   手机上装的第三方扩展（探针树里 `xiaobaix_*` 出现 57 次）在特定状态下渲染的，
+   无稳定 id。v3.1.0 用文本匹配（`数据库助手`）+ 聊天条中和器作有记录的最后手段，
+   并记为已知限制。
+5. 顶栏真相：`#top-bar` 是空 div（`index.html:76-77`），图标全在
+   `#top-settings-holder`；v3 把 `#top-bar` 当 flex 标题栏是错误心智模型。
+   顶条深色实测值 `rgba(33,31,28,0.96)`（探针），必须变白。
+6. `#send_but` 宿主只设 `order: 2`，无尺寸、无 `!important`（`style.css:1032`）——
+   "可能被锁 32px" 是错误约束，36px 黑圆钮成立。`avatar_style: 0` 不等于圆形
+   （探针 bodyClass `square-avatars`），圆角只能靠 `.avatar img` 规则。
+7. v3 的 9 面板 `:is()` 列表全部正确；无独立美化/设置抽屉；无 `__black`/`__white`
+   背景项；角色卡/背景卡无自有底色（继承面板底）。
+
+### 10.3 设计目标收紧：1:1 复刻 ChatGPT 官网（用户 2026-12-05 追加）
+
+- 不再是"ChatGPT 风格"，而是**一比一复刻**：每个组件对照 chatgpt.com 实测值做表
+  （组件 → 官网实测 → v3.1.0 实现 → 是否一致/偏差原因）。偏差只允许由 TT 真实
+  结构强制产生，且必须记为已知偏差，不得悄悄接受。
+- 实测值来源（已采样的公开实测值，执行时须再核对，见 §10.5）：
+  白底 `#FFFFFF`、侧栏 `#F9F9F9`、正文 `#0D0D0D`、次要 `#5D5D5D`、占位 `#8F8F8F`、
+  发丝线 `#0000001a`、悬停 `#0000000d`、用户气泡 `#F4F4F4`；侧栏项 10px 圆角、
+  6px/10px 内边距、标题 14px/500；系统字体。
+- Jobs 透镜收紧为"第一眼像不像 chatgpt.com，像素级"——删一切官网没有的东西，
+  不许自创组件，不许留 Muse/Claude 残余。
+
+### 10.4 iOS 优先（用户 2026-12-05 追加，硬性要求）
+
+- 主视口就是用户手机：**390x763 @3x**（探针实测）。移动优先设计与验证；
+  iPad（701–1024px）与桌面（≥701px）是次要目标。
+- iOS Safari / WKWebView  quirks 全数处理：输入框 ≥16px（聚焦不缩放）、
+  visualViewport 键盘行为（输入框不被键盘盖、标签栏/侧栏不压键盘）、安全区
+  insets（刘海/ home indicator）、`-webkit-tap-highlight`、触摸目标 ≥44px、
+  不依赖 hover 的 UI（`@media (hover:hover) and (pointer:fine)` 守卫）、动量滚动、
+  `100dvh` vs `100vh`、WebView 内 `backdrop-filter` 行为。
+- 必读技能：`~/workspace/custom-skills/ios-safari-quirks/SKILL.md`、
+  `~/workspace/custom-skills/mobile-native/SKILL.md`；iOS 决策写进设计文档并附理由。
+- 真机验收清单以 iPhone 为先：每项都在手机视口上验，有用户已有的截图模板；
+  只在桌面成立的不算完成。
+
+### 10.5 v3.1.0 与 v3.0.0 的变化清单
+
+| # | 变化 | 依据 |
+|---|---|---|
+| 1 | 新增第一层：向 `documentElement` 写浅色 `--SmartTheme*` 变量 | 源码 `power-user.js:1068` + DOM 图 §0 |
+| 2 | 新增 `header.rbt-titlebar` 全套规则（9 面板） | 探针 |
+| 3 | 新增 `#labModeWarning !important` 规则 + 中和器阈值修正（r=100 命中） | 源码 `style.css:3976` + 探针 |
+| 4 | 顶条修复以变量层 + 元素规则双保险 | 探针 `rgba(33,31,28,0.96)` |
+| 5 | `#top-bar` 规则瘦身：只保留汉堡注入，删标题 flex 假设 | 源码 `index.html:76-77` |
+| 6 | 黑条改文本匹配 + 中和器，记为已知限制 | 源码/探针 0 命中 |
+| 7 | 1:1 对照表（组件 → 官网实测 → 实现 → 偏差）进设计文档 | 用户追加 |
+| 8 | iOS 优先：390x763 @3x 主视口，全部 quirks 处理并记录 | 用户追加 + 探针 |
+| 9 | 删错误约束备注（32px 锁、avatar_style 圆形） | 源码 + 探针 |
+
+**执行中追加的变化（§9 报告落地后，与上表原文有出入处以此为准）：**
+
+| # | 变化 | 依据 / 理由 |
+|---|---|---|
+| 10 | 变量层机制定为 **CSS `!important`（主）+ JS `setProperty`（备）**，不做重断言 observer | DOM 图 §9.1/§9.6 D-1：`!important` 在同一元素上打败宿主内联 `setProperty`，无竞态；JS 备份只防 CSS 加载失败 |
+| 11 | `!important` 由 3 处变为 **4 处**：新增抽屉标题栏背景（运行时内联 `style="background: …"`，只有 `!important` 或 JS 改内联能压住） | DOM 图 §9.5#4、§9.6 D-5 |
+| 12 | `#bg1` 用 `background-image: none !important`；删 v3 的 `#bg_custom` 死规则（该元素不存在） | DOM 图 §9.3、§9.6 D-4 |
+| 13 | `chat_display` 保持 0，不设 1；气泡继续由主题 `.mes_block` 规则画 | DOM 图 §9.6 D-2：气泡模式会在 `.mes` 上另加宿主气泡壳，与主题设计打架 |
+| 14 | `#mes_stop` 改跟宿主 `body[data-generating="true"]`，删 v3 的 `gpt-generating` JS 机制 | DOM 图 §9.6 D-3：宿主内联样式本来就在驱动显隐，主题的 class 是多余的第二真相来源 |
+| 15 | 新增浅色 `.mes.selected` 规则（宿主硬编码深红 `rgb(102,0,0)`） | DOM 图 §9.6 D-6 |
+| 16 | 全部 `:hover` 关进 `@media (hover:hover) and (pointer:fine)`，触摸改走 `:active`；补 iOS 基线（tap 高亮、16px 下限、`touch-action`、安全区、`overscroll-behavior`、`meta theme-color` 白） | iOS 技能 + DOM 图 §9.6 D-7/D-8/D-9 |
+| 17 | 用户气泡最大宽度 78% → **70%**；侧栏悬停 `#EFEFEF` → **`#ECECEC`** | chatgpt.com 实测：S3 `max-w 70%`；S2 `#ECECEC` 悬停 token |
+| 18 | 删 `--gpt-topbar-h` 实测机制（顶栏高度保持宿主变量，不再由 JS 写） | DOM 图 §7#5 的直接后果：既然不碰顶栏高度，就不需要量它 |
+
+### 10.6 执行方式
+
+- 版本 v3.1.0，同一仓库同一分支；`style.css` / `index.js` 按 DOM 图重写，
+  `themes/ChatGPT.json` 不变（已正确），`manifest.json` 升版，README 同步已知限制。
+- 流程规则不变：10+ 遍自查记入 `AUDIT_LOG.md`，三个人设透镜，红线（除 §10.2
+  第 3 条书面破例外），最高权限、做完只汇报一次，推送前核对远端提交。

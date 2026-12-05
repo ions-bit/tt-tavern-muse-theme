@@ -1,18 +1,52 @@
-/* ChatGPT Theme for TT Tavern — style.css · v3.0.0
+/* ChatGPT Theme for TT Tavern — style.css · v3.1.0
  * ChatGPT official website light mode for TauriTavern 2.5.1. Pure CSS, no build.
- * Tokens: design/03-tokens-v3.md (20 core tokens + var() aliases). Light mode only.
+ * 1:1 replica target: design/gpt-1to1-table.md (values sampled live from
+ * stylr.dev/styles/chatgpt + pano.vasa.works/item/website-styles/chatgpt,
+ * 2026-12-05). Selector ground truth: design/tt-source-dom-map.md §§0-9.
  * Scope: every rule lives under html.gpt-theme (added by index.js at boot);
  * uninstall / disable removes the class and the file, host returns to original.
- * Red lines: 0 !important, 0 transition:all, transform/opacity only,
- * will-change only on the three animated elements while animating, no UA sniffing.
+ * Red lines: 0 transition:all, transform/opacity only, will-change only on the
+ * three animated elements while animating, no UA sniffing, no @layer (the Rust
+ * host flattens layers and layered rules lose to all unlayered host rules).
+ * !important: EXACTLY FOUR scoped sites, each forced by the host (DOM map
+ * §9.5): (1) --SmartTheme* vars on html.gpt-theme — host writes them as inline
+ * styles on documentElement (power-user.js:1068-1106); (2) #labModeWarning —
+ * host .redWarningBG is !important (style.css:3976); (3) #bg1 background-image
+ * — host sets it inline via JS (window-backdrop.js:10-11); (4)
+ * header.rbt-titlebar background-color — runtime injects it with an inline
+ * style="background: rgb(23,22,20)" (probe). Nowhere else.
  */
 
-/* §1 — Tokens (fallback layer; index.js writes the same values inline on <body>,
-   which is the authoritative layer per D2 — v2 lesson F1: write to <body>, not <html>). */
+/* §1 — Tokens.
+   Layer 0 (authoritative): light --SmartTheme* values on html.gpt-theme with
+   !important. The host writes its own values as INLINE styles on
+   documentElement (power-user.js:1068-1106); a plain stylesheet rule would lose
+   to them. !important on the same element wins, with no timing race and no
+   re-assertion observer (DOM map §9.1 D-1). index.js ALSO writes the same
+   values via documentElement.style.setProperty at boot as belt-and-braces for
+   a CSS-load failure. Consequence: while the extension is active, the Theme
+   Colors pickers in #user-settings-block cannot override these vars (their
+   plain setProperty loses to our !important) — disable the extension to use
+   custom theme colors (see README known limits).
+   NOTE: chat_display stays 0 (DEFAULT, no bubblechat class). The user/bot tint
+   vars below are still set light (harmless; they take effect if the user
+   switches to bubble mode manually). v3.1.0 styles .mes_block directly instead
+   (DOM map §9.6 D-2). */
 html.gpt-theme {
+  --SmartThemeBodyColor: #0D0D0D !important;
+  --SmartThemeEmColor: #5D5D5D !important;
+  --SmartThemeUnderlineColor: #0D0D0D !important;
+  --SmartThemeQuoteColor: #5D5D5D !important;
+  --SmartThemeBlurTintColor: #FFFFFF !important;
+  --SmartThemeChatTintColor: #FFFFFF !important;
+  --SmartThemeUserMesBlurTintColor: #F4F4F4 !important;
+  --SmartThemeBotMesBlurTintColor: #FFFFFF !important;
+  --SmartThemeBorderColor: rgba(0, 0, 0, 0.10) !important;
+  --SmartThemeShadowColor: rgba(0, 0, 0, 0.06) !important;
+  /* Theme's own tokens (no !important — nothing in the host fights them). */
   --gpt-page: #FFFFFF;
   --gpt-sidebar: #F9F9F9;
-  --gpt-sidebar-hover: #EFEFEF;
+  --gpt-sidebar-hover: #ECECEC;
   --gpt-bubble-user: #F4F4F4;
   --gpt-text: #0D0D0D;
   --gpt-text-2: #5D5D5D;
@@ -37,24 +71,32 @@ html.gpt-theme {
   --gpt-stop: var(--gpt-bubble-user);
   --gpt-code-block: var(--gpt-bubble-user);
   --gpt-sidebar-active: var(--gpt-sidebar-hover);
-  /* Runtime-measured values (JS writes these; the values here are fallbacks). */
-  --gpt-topbar-h: 56px;
+  /* Runtime-measured value (JS writes it; the value here is a fallback). */
   --gpt-composer-h: 76px;
 }
 
 /* §2 — Base: white page, dark text, system font. Background layers go white
    (the theme's job is a white ChatGPT page; user background images are not
-   part of the ChatGPT look). */
+   part of the ChatGPT look). #bg_custom does NOT exist as an element
+   (DOM map §9.3) — v3's dead rule for it is gone.
+   iOS baseline (mobile-native + ios-safari-quirks, decisions in
+   design/gpt-1to1-table.md §2): tap highlight off, no text-size inflation,
+   overscroll off at root, 16px input floor, manipulation touch-action and
+   no-select on controls only (never on body text). */
+html.gpt-theme {
+  -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
+  overscroll-behavior: none;
+}
 html.gpt-theme body {
   background-color: var(--gpt-page);
   color: var(--gpt-text);
   font-family: var(--gpt-font);
+  overscroll-behavior: none;
 }
-html.gpt-theme body #bg1,
-html.gpt-theme body #bg_custom,
-html.gpt-theme body #bg_animation {
+html.gpt-theme body #bg1 {
   background-color: var(--gpt-page);
-  background-image: none;
+  background-image: none !important;
 }
 html.gpt-theme body ::selection {
   background-color: var(--gpt-code);
@@ -65,6 +107,25 @@ html.gpt-theme body :focus-visible {
 }
 html.gpt-theme body :focus:not(:focus-visible) {
   outline: none;
+}
+/* iOS input floor: <16px focuses auto-zoom the page and it never zooms back.
+   Host already blocks pinch-zoom itself (index.html:8 maximum-scale=1); the
+   floor still matters because it is the cause, not the symptom. */
+html.gpt-theme body input,
+html.gpt-theme body textarea,
+html.gpt-theme body select {
+  font-size: 16px;
+}
+html.gpt-theme body button,
+html.gpt-theme body a,
+html.gpt-theme body [role="button"] {
+  touch-action: manipulation;
+}
+html.gpt-theme body button,
+html.gpt-theme body [role="button"] {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
 }
 
 /* §3 — Breakpoints: persistent 260px sidebar offsets #top-bar and #sheld
@@ -92,50 +153,37 @@ html.gpt-theme body :focus:not(:focus-visible) {
   }
 }
 
-/* §4 — Top bar (C8): white, measured height, flex row, title never covered.
-   The non-button child is the title area: it flexes and ellipsizes. */
+/* §4 — Top bar. #top-bar is an EMPTY div (SRC index.html:76-77); the only
+   child it ever has is our injected hamburger. No flex title bar, no
+   :not(button) title rule — v3's title-flex assumptions are deleted
+   (DOM map §7#5). Height stays the host's var(--bottomFormBlockSize)
+   (probe: 42px); the theme only recolors it. The var layer already makes it
+   white (host #top-bar reads --SmartThemeBlurTintColor, style.css:822-836,
+   and body.no-blur forces that var with !important, toggle-dependent.css:380);
+   the explicit rule below is the second layer. */
 html.gpt-theme body #top-bar {
   display: flex;
   align-items: center;
-  gap: 4px;
-  height: var(--gpt-topbar-h);
-  min-height: var(--gpt-topbar-h);
   background-color: var(--gpt-page);
   border-bottom: 1px solid var(--gpt-hairline);
   padding-left: 12px;
   padding-right: 12px;
 }
-html.gpt-theme body #top-bar > button,
-html.gpt-theme body #top-bar > a {
-  flex: 0 0 auto;
-}
-html.gpt-theme body #top-bar > :not(button):not(a) {
-  flex: 1 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: var(--gpt-text);
-  font-weight: 700;
-}
-html.gpt-theme body #top-bar button {
-  color: var(--gpt-text);
-  border-radius: var(--gpt-radius-btn);
-  min-width: 40px;
-  min-height: 40px;
-}
-html.gpt-theme body #top-bar button:hover {
-  background-color: var(--gpt-sidebar-hover);
-}
 
 /* §4b — Drawer entry strip (C9): white bar, black text, hairline bottom border,
-   active tab gets a 2px black underline (JS adds .gpt-active to the open drawer). */
+   active tab gets a 2px black underline (JS adds .gpt-active to the open drawer).
+   PROBE: toggles are TEXT tabs (预设 / API / 格式化 / 世界书 / 设置 / 背景 /
+   扩展·正则 / 人设 / 角色), strip bg rgba(33,31,28,0.96) must become white.
+   The strip has no host background rule of its own; its dark came from the
+   blur-tint var + backdrop over the dark body — the var layer (§1) is the fix,
+   this rule is the second layer. */
 html.gpt-theme body #top-settings-holder {
   background-color: var(--gpt-page);
   border-bottom: 1px solid var(--gpt-hairline);
   display: flex;
   overflow-x: auto;
   scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
 }
 html.gpt-theme body #top-settings-holder::-webkit-scrollbar {
   display: none;
@@ -153,7 +201,7 @@ html.gpt-theme body #top-settings-holder > .drawer > .drawer-toggle {
   border-bottom: 2px solid transparent;
   background-color: transparent;
 }
-html.gpt-theme body #top-settings-holder > .drawer > .drawer-toggle:hover {
+html.gpt-theme body #top-settings-holder > .drawer > .drawer-toggle:active {
   background-color: var(--gpt-sidebar-hover);
 }
 html.gpt-theme body #top-settings-holder > .drawer.gpt-active > .drawer-toggle {
@@ -199,12 +247,14 @@ html.gpt-theme body #gpt-sidebar .gpt-sidebar-new {
   gap: 8px;
   margin-bottom: 12px;
 }
-html.gpt-theme body #gpt-sidebar .gpt-sidebar-new:hover {
+html.gpt-theme body #gpt-sidebar .gpt-sidebar-new:active {
   opacity: 0.85;
 }
 html.gpt-theme body #gpt-sidebar .gpt-sidebar-nav {
   flex: 1 1 auto;
   overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -225,7 +275,7 @@ html.gpt-theme body #gpt-sidebar .gpt-sidebar-item {
   text-align: left;
   cursor: pointer;
 }
-html.gpt-theme body #gpt-sidebar .gpt-sidebar-item:hover {
+html.gpt-theme body #gpt-sidebar .gpt-sidebar-item:active {
   background-color: var(--gpt-sidebar-hover);
 }
 html.gpt-theme body #gpt-sidebar .gpt-sidebar-item.gpt-active {
@@ -255,7 +305,7 @@ html.gpt-theme body #gpt-sidebar .gpt-sidebar-user {
   cursor: pointer;
   text-align: left;
 }
-html.gpt-theme body #gpt-sidebar .gpt-sidebar-user:hover {
+html.gpt-theme body #gpt-sidebar .gpt-sidebar-user:active {
   background-color: var(--gpt-sidebar-hover);
 }
 html.gpt-theme body #gpt-sidebar .gpt-sidebar-avatar {
@@ -300,7 +350,7 @@ html.gpt-theme body #gpt-sidebar .gpt-sidebar-gear {
   align-items: center;
   justify-content: center;
 }
-html.gpt-theme body #gpt-sidebar .gpt-sidebar-gear:hover {
+html.gpt-theme body #gpt-sidebar .gpt-sidebar-gear:active {
   background-color: var(--gpt-sidebar-hover);
 }
 /* Phone overlay: sidebar slides in from the left; scrim dims the rest. */
@@ -354,7 +404,7 @@ html.gpt-theme body #gpt-hamburger {
   cursor: pointer;
   padding: 0;
 }
-html.gpt-theme body #gpt-hamburger:hover {
+html.gpt-theme body #gpt-hamburger:active {
   background-color: var(--gpt-sidebar-hover);
 }
 /* Drawer-bar mode fallback (iOS 27.1+): no #top-bar exists, hamburger floats top-left. */
@@ -373,6 +423,7 @@ html.gpt-theme body #gpt-hamburger.gpt-hamburger-floating {
 html.gpt-theme body #chat {
   background-color: var(--gpt-page);
   padding-bottom: calc(var(--gpt-composer-h) + 24px);
+  -webkit-overflow-scrolling: touch;
 }
 html.gpt-theme body #chat > .mes,
 html.gpt-theme body #chat > .welcomePanel {
@@ -387,6 +438,11 @@ html.gpt-theme body #chat > .mes {
   margin-top: 12px;
   margin-bottom: 12px;
 }
+/* Selected message: host hardcodes rgb(102,0,0) (style.css:1301-1304), not a
+   variable. Light gray keeps the feedback without the dark-red block. */
+html.gpt-theme body #chat > .mes.selected {
+  background-color: var(--gpt-bubble-user);
+}
 html.gpt-theme body #chat > .mes .mes_block {
   color: var(--gpt-text);
   font-size: var(--gpt-font-body);
@@ -399,7 +455,7 @@ html.gpt-theme body #chat > .mes[is_user="true"] .mes_block {
   padding: 12px 16px;
   margin-left: auto;
   width: fit-content;
-  max-width: 78%;
+  max-width: 70%;
   box-shadow: none;
 }
 html.gpt-theme body #chat > .mes[is_user="true"] .mes_block a {
@@ -450,8 +506,8 @@ html.gpt-theme body #chat > .welcomePanel .menu_button {
   color: var(--gpt-text);
   border-radius: var(--gpt-radius-pill);
 }
-html.gpt-theme body #chat > .welcomePanel button:hover,
-html.gpt-theme body #chat > .welcomePanel .menu_button:hover {
+html.gpt-theme body #chat > .welcomePanel button:active,
+html.gpt-theme body #chat > .welcomePanel .menu_button:active {
   background-color: var(--gpt-sidebar-hover);
 }
 /* Neutralizer classes (JS adds them by computed style, never by guessed
@@ -470,7 +526,11 @@ html.gpt-theme body .gpt-lighten {
 }
 
 /* §7 — Composer + send/stop (C5/C6/C7): white pill, hairline border,
-   black round send button + white up arrow, shown only with text. */
+   black round send button + white up arrow, shown only with text.
+   Host #send_form reads --SmartThemeBlurTintColor (style.css:968-977) and
+   body.no-blur forces that var with !important (toggle-dependent.css:380) —
+   the var layer (§1) is what makes the composer white; the explicit rule
+   below is the second layer. */
 html.gpt-theme body #form_sheld {
   background-color: var(--gpt-page);
 }
@@ -518,7 +578,10 @@ html.gpt-theme body #send_textarea::placeholder {
 }
 /* Send button: 36px black circle, white up arrow (SVG background on ::after;
    the native Font Awesome glyph is hidden, the button itself is untouched —
-   native send logic stays exactly as the host wrote it). */
+   native send logic stays exactly as the host wrote it). Host sets only
+   order: 2 on #send_but (style.css:1032) — no size, no !important — so 36px
+   stands (DOM map §7#7). .displayNone { display:none !important } still wins
+   when offline (style.css:3454-3456) — correct behavior, not fought. */
 html.gpt-theme body #send_but {
   width: 36px;
   height: 36px;
@@ -554,21 +617,20 @@ html.gpt-theme body #send_but::after {
   background-position: center;
   background-size: contain;
 }
-html.gpt-theme body #send_but:hover {
-  opacity: 0.85;
-}
 html.gpt-theme body #send_but:active {
   opacity: 0.7;
 }
 /* Empty input: send button fades out (opacity, not display — no layout shift).
-   Generating: send button is replaced by the stop button (v2 lesson: hide
-   #mes_stop when idle, or the two buttons sit side by side). */
+   Generating: the HOST hides #send_but (body[data-generating="true"],
+   style.css:4904-4916); the theme does not duplicate that rule.
+   Stop button: the host drives visibility with inline styles
+   (showStopButton sets display:flex, hideStopButton display:none,
+   script.js:4408-4417). The theme only styles the button and agrees with the
+   host's data-generating attribute — no theme-owned generating class
+   (DOM map §9.6 D-3). */
 html.gpt-theme body:not(.gpt-has-text) #send_but {
   opacity: 0;
   pointer-events: none;
-}
-html.gpt-theme body.gpt-generating #send_but {
-  display: none;
 }
 html.gpt-theme body #mes_stop {
   width: 36px;
@@ -581,10 +643,14 @@ html.gpt-theme body #mes_stop {
   background-color: var(--gpt-stop);
   color: var(--gpt-text);
   font-size: 0;
+  display: none;
   align-items: center;
   justify-content: center;
   cursor: pointer;
   padding: 0;
+}
+html.gpt-theme body[data-generating="true"] #mes_stop {
+  display: inline-flex;
 }
 html.gpt-theme body #mes_stop i,
 html.gpt-theme body #mes_stop .fa-solid,
@@ -602,29 +668,76 @@ html.gpt-theme body #mes_stop::after {
   background-position: center;
   background-size: contain;
 }
-html.gpt-theme body:not(.gpt-generating) #mes_stop {
-  display: none;
-}
-html.gpt-theme body.gpt-generating #mes_stop {
-  display: inline-flex;
-}
-html.gpt-theme body #mes_stop:hover {
+html.gpt-theme body #mes_stop:active {
   opacity: 0.85;
 }
 
 /* §8 — Drawers (C10–C18, D2 panel layer): every verified content panel id
    gets the light treatment; outer .drawer / .drawer-content are covered
-   generically so Dark Lite colors cannot leak through unstyled. */
+   generically so Dark Lite colors cannot leak through unstyled. The var layer
+   (§1) already recolors .drawer-content / .menu_button / .text_pole /
+   #bg-header-fixed / .extensions_toolbar (all read --SmartThemeBlurTintColor);
+   these rules are the second layer. */
 html.gpt-theme body .drawer {
   background-color: var(--gpt-page);
 }
 html.gpt-theme body .drawer-content {
   background-color: var(--gpt-page);
   color: var(--gpt-text);
+  -webkit-overflow-scrolling: touch;
 }
 html.gpt-theme body .drawer-content.openDrawer {
   background-color: var(--gpt-page);
   color: var(--gpt-text);
+}
+/* Runtime-injected drawer header (PROBE, all 9 panels; zero hits in source —
+   the native iOS shell injects it). The header carries an INLINE
+   style="background: rgb(23,22,20)", so only !important beats it
+   (exception #4, DOM map §9.5). Title / note / X have no inline styles, so
+   plain rules suffice for them. */
+html.gpt-theme body .drawer-content > header.rbt-titlebar.rbt-sheet-head {
+  background-color: var(--gpt-page) !important;
+  background-image: none;
+  color: var(--gpt-text);
+  border-bottom: 1px solid var(--gpt-hairline);
+}
+html.gpt-theme body .drawer-content > header.rbt-titlebar.rbt-sheet-head .rbt-titlebar-title,
+html.gpt-theme body .drawer-content > header.rbt-titlebar.rbt-sheet-head .rbt-titlebar-text {
+  color: var(--gpt-text);
+  font-size: var(--gpt-font-small);
+  font-weight: 500;
+}
+html.gpt-theme body .drawer-content > header.rbt-titlebar.rbt-sheet-head .rbt-titlebar-title i {
+  color: var(--gpt-text-2);
+}
+html.gpt-theme body .drawer-content > header.rbt-titlebar.rbt-sheet-head .rbt-sheet-note {
+  color: var(--gpt-text-2);
+}
+html.gpt-theme body .drawer-content > header.rbt-titlebar.rbt-sheet-head .rbt-titlebar-x {
+  background-color: transparent;
+  color: var(--gpt-text);
+  min-width: 44px;
+  min-height: 44px;
+  border: 0;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+html.gpt-theme body .drawer-content > header.rbt-titlebar.rbt-sheet-head .rbt-titlebar-x:active {
+  background-color: var(--gpt-sidebar-hover);
+}
+/* Lab-mode banner (SRC index.html:96, power-user.js:595). Host rule is
+   !important (.redWarningBG, style.css:3976-3983, --crimson70a rgba(100,0,0,0.7)),
+   so only a scoped !important beats it (exception #2, DOM map §3a).
+   NEVER restyle .redWarningBG globally — delete buttons share the class.
+   The banner is never hidden: the mode state stays visible, only recolored. */
+html.gpt-theme body #labModeWarning {
+  background-color: var(--gpt-bubble-user) !important;
+  background-image: none;
+  color: var(--gpt-text) !important;
+  border-bottom: 1px solid var(--gpt-hairline);
 }
 /* Shared panel rules, one list for all nine verified panels. */
 html.gpt-theme body :is(#left-nav-panel, #rm_api_block, #AdvancedFormatting, #WorldInfo, #Backgrounds, #rm_extensions_block, #right-nav-panel, #PersonaManagement, #user-settings-block) {
@@ -665,8 +778,8 @@ html.gpt-theme body :is(#left-nav-panel, #rm_api_block, #AdvancedFormatting, #Wo
   font-size: var(--gpt-font-small);
   padding: 8px 12px;
 }
-html.gpt-theme body :is(#left-nav-panel, #rm_api_block, #AdvancedFormatting, #WorldInfo, #Backgrounds, #rm_extensions_block, #right-nav-panel, #PersonaManagement, #user-settings-block) button:hover,
-html.gpt-theme body :is(#left-nav-panel, #rm_api_block, #AdvancedFormatting, #WorldInfo, #Backgrounds, #rm_extensions_block, #right-nav-panel, #PersonaManagement, #user-settings-block) .menu_button:hover {
+html.gpt-theme body :is(#left-nav-panel, #rm_api_block, #AdvancedFormatting, #WorldInfo, #Backgrounds, #rm_extensions_block, #right-nav-panel, #PersonaManagement, #user-settings-block) button:active,
+html.gpt-theme body :is(#left-nav-panel, #rm_api_block, #AdvancedFormatting, #WorldInfo, #Backgrounds, #rm_extensions_block, #right-nav-panel, #PersonaManagement, #user-settings-block) .menu_button:active {
   background-color: var(--gpt-sidebar-hover);
 }
 /* Grouped rows inside drawers: white with hairline separators. */
@@ -677,8 +790,12 @@ html.gpt-theme body .drawer-content .inline-drawer {
   border-bottom: 1px solid var(--gpt-hairline);
 }
 /* Character cards / background thumbnails: the images themselves are never
-   touched; only the card frame goes white (dark frames are caught by the JS
-   neutralizer — see §6 — because card classes are unverified). */
+   touched. Cards have NO own background (they inherit the panel bg,
+   style.css:3590); .bg_example is transparent with a border-color outline
+   (backgrounds.css:127) — only the outline is recolored (DOM map §7#8). */
+html.gpt-theme body .bg_example {
+  outline-color: var(--gpt-hairline);
+}
 /* Extension menu list rows. */
 html.gpt-theme body #extensionsMenu .list-group-item {
   background-color: var(--gpt-page);
@@ -710,8 +827,8 @@ html.gpt-theme body dialog.popup .popup-button-cancel {
   border: 1px solid var(--gpt-hairline);
   border-radius: var(--gpt-radius-btn);
 }
-html.gpt-theme body dialog.popup .popup-button-ok:hover,
-html.gpt-theme body dialog.popup .popup-button-cancel:hover {
+html.gpt-theme body dialog.popup .popup-button-ok:active,
+html.gpt-theme body dialog.popup .popup-button-cancel:active {
   opacity: 0.85;
 }
 html.gpt-theme body dialog.popup input:not([type="checkbox"]):not([type="radio"]),
@@ -738,15 +855,18 @@ html.gpt-theme body #chat > .mes .mes_edit_buttons button {
   min-width: 32px;
   min-height: 32px;
 }
-html.gpt-theme body #chat > .mes .mes_buttons button:hover,
-html.gpt-theme body #chat > .mes .extraMesButtons button:hover,
-html.gpt-theme body #chat > .mes .mes_edit_buttons button:hover {
+html.gpt-theme body #chat > .mes .mes_buttons button:active,
+html.gpt-theme body #chat > .mes .extraMesButtons button:active,
+html.gpt-theme body #chat > .mes .mes_edit_buttons button:active {
   color: var(--gpt-text);
 }
 html.gpt-theme body #chat > .mes .swipes-counter {
   color: var(--gpt-text-2);
   font-size: var(--gpt-font-small);
 }
+/* Avatars are square on this device (body.square-avatars, probe) despite
+   avatar_style: 0 — the JSON does not control the shape (DOM map §9.4).
+   .avatar img border-radius is the only rounding mechanism. */
 html.gpt-theme body .mesAvatarWrapper .avatar img,
 html.gpt-theme body .avatar img {
   border-radius: 50%;
@@ -902,4 +1022,60 @@ html.gpt-theme body.gpt-no-motion #gpt-settings-overlay,
 html.gpt-theme body.gpt-no-motion #send_but {
   animation: none;
   transition: none;
+}
+
+/* §13 — Hover, gated (mobile-native §1, DOM map §9.6 D-7). Touch has no hover:
+   an ungated :hover sticks after the first tap until the user taps elsewhere.
+   Every :hover rule in this file lives inside this one media query; touch
+   users get the :active rules written next to each component above instead.
+   Both conditions matter: (hover:hover) = primary input can hover,
+   (pointer:fine) = it is precise like a mouse. */
+@media (hover: hover) and (pointer: fine) {
+  html.gpt-theme body #top-settings-holder > .drawer > .drawer-toggle:hover {
+    background-color: var(--gpt-sidebar-hover);
+  }
+  html.gpt-theme body #gpt-sidebar .gpt-sidebar-new:hover {
+    opacity: 0.85;
+  }
+  html.gpt-theme body #gpt-sidebar .gpt-sidebar-item:hover {
+    background-color: var(--gpt-sidebar-hover);
+  }
+  html.gpt-theme body #gpt-sidebar .gpt-sidebar-user:hover {
+    background-color: var(--gpt-sidebar-hover);
+  }
+  html.gpt-theme body #gpt-sidebar .gpt-sidebar-gear:hover {
+    background-color: var(--gpt-sidebar-hover);
+  }
+  html.gpt-theme body #gpt-hamburger:hover {
+    background-color: var(--gpt-sidebar-hover);
+  }
+  html.gpt-theme body #chat > .welcomePanel button:hover,
+  html.gpt-theme body #chat > .welcomePanel .menu_button:hover {
+    background-color: var(--gpt-sidebar-hover);
+  }
+  html.gpt-theme body :is(#left-nav-panel, #rm_api_block, #AdvancedFormatting, #WorldInfo, #Backgrounds, #rm_extensions_block, #right-nav-panel, #PersonaManagement, #user-settings-block) button:hover,
+  html.gpt-theme body :is(#left-nav-panel, #rm_api_block, #AdvancedFormatting, #WorldInfo, #Backgrounds, #rm_extensions_block, #right-nav-panel, #PersonaManagement, #user-settings-block) .menu_button:hover {
+    background-color: var(--gpt-sidebar-hover);
+  }
+  html.gpt-theme body dialog.popup .popup-button-ok:hover,
+  html.gpt-theme body dialog.popup .popup-button-cancel:hover {
+    opacity: 0.85;
+  }
+  html.gpt-theme body #chat > .mes .mes_buttons button:hover,
+  html.gpt-theme body #chat > .mes .extraMesButtons button:hover,
+  html.gpt-theme body #chat > .mes .mes_edit_buttons button:hover {
+    color: var(--gpt-text);
+  }
+  html.gpt-theme body #send_but:hover {
+    opacity: 0.85;
+  }
+  html.gpt-theme body #mes_stop:hover {
+    opacity: 0.85;
+  }
+  html.gpt-theme body .drawer-content > header.rbt-titlebar.rbt-sheet-head .rbt-titlebar-x:hover {
+    background-color: var(--gpt-sidebar-hover);
+  }
+  html.gpt-theme body #labModeWarning:hover {
+    background-color: var(--gpt-sidebar-hover) !important;
+  }
 }

@@ -1,21 +1,31 @@
 /**
- * ChatGPT Theme for TT Tavern — index.js · v3.0.0
+ * ChatGPT Theme for TT Tavern — index.js · v3.1.0
  * ChatGPT official website light mode for TauriTavern 2.5.1. Pure JS, no build.
  *
- * What it does: builds the ChatGPT sidebar (260px, desktop/iPad persistent,
- * phone overlay), proxies native drawer toggles (never removes or hides a TT
- * function entry), restyles the native send/stop buttons, animates only
- * brand-new messages once (seen-set keyed by .mes[mesid]), measures the real
- * top-bar and composer heights instead of hard-coding them, guards the iOS
- * keyboard with visualViewport, and provides the 3 settings + /gpt-theme
- * command. The bottom pill tab bar from v2 is DELETED (D1) — no code for it
- * remains in this file.
+ * What it does: writes light --SmartTheme* values onto documentElement (the
+ * host's own variable layer, power-user.js:1068-1106 — the FIRST layer; the
+ * stylesheet's !important vars are the authoritative copy), builds the
+ * ChatGPT sidebar (260px, desktop/iPad persistent, phone overlay), proxies
+ * native drawer toggles (never removes or hides a TT function entry),
+ * restyles the native send/stop buttons, animates only brand-new messages
+ * once (seen-set keyed by .mes[mesid]), measures the real composer height
+ * instead of hard-coding it, guards the iOS keyboard with visualViewport,
+ * neutralizes dark/red surfaces by computed style (incl. the lab banner's
+ * r=100 edge and a text-match last resort for the third-party black bar),
+ * and provides the 3 settings + /gpt-theme command. The bottom pill tab bar
+ * from v2 is DELETED (D1) — no code for it remains in this file.
+ *
+ * v3.1.0 vs v3.0.0 (DOM map §§7/9): variable layer added (v3 never touched
+ * the vars — that is why drawers stayed dark); #top-bar rules slimmed (it is
+ * an empty div); stop-button visibility keyed off the host's
+ * body[data-generating="true"] (v3's own gpt-generating class deleted);
+ * #bg1/#bg_custom dead rules fixed; neutralizer red threshold r>=100.
  *
  * Engineering sources (structure only, never look): claude-web-ref
  * official-layout.js (nativeToggle reverse lookup, openDrawerById),
  * official-drawers.js (panel id table), ios-composer-focus.js,
  * ios-keyboard-scroll.js, index.js (APP_READY boot, generation signals).
- * Visual sources: chatgpt.com light mode + design/03-tokens-v3.md.
+ * Visual sources: chatgpt.com light mode + design/gpt-1to1-table.md.
  *
  * Red lines: no host-file changes, no network, no data collection, no
  * payment code, no UA sniffing, no guessed selectors (UNVERIFIED nodes are
@@ -25,7 +35,7 @@
   'use strict';
 
   var LOG = '[ChatGPT Theme]';
-  var VERSION = '3.0.0';
+  var VERSION = '3.1.0';
   var STORE_TABLE = 'main';
   var STORE_KEY = 'gpt-theme-settings';
   var LS_KEY = 'gpt-theme-settings-v3';
@@ -33,9 +43,9 @@
   var DEFAULTS = { animations: true, bubbleRadius: 24, sidebar: true };
   var settings = { animations: true, bubbleRadius: 24, sidebar: true };
 
-  /* Core tokens (design/03-tokens-v3.md §1.1). Written inline on <body> at
-     boot (D2 layer 1) so they win over any host theme JSON without a theme
-     import — v2 lesson F1: write variables to <body>, never <html>. */
+  /* Core tokens (design/03-tokens-v3.md §1.1, design/gpt-1to1-table.md).
+     Written inline on <body> at boot (D2 layer 1 for the theme's OWN tokens).
+     These are NOT host variables — the host never reads --gpt-*. */
   var TOKENS = {
     '--gpt-page': '#FFFFFF',
     '--gpt-sidebar': '#F9F9F9',
@@ -53,6 +63,29 @@
     '--gpt-radius-btn': '8px',
     '--gpt-maxw-chat': '768px',
     '--gpt-sidebar-w': '260px'
+  };
+
+  /* Host theme variables (DOM map §0, §9.1 D-1). The host writes these as
+     INLINE styles on documentElement (power-user.js:1068-1106), so a plain
+     stylesheet rule would lose. The AUTHORITATIVE copy is the !important
+     block on html.gpt-theme in style.css §1. This JS copy is belt-and-braces
+     for a CSS-load failure only (plain priority — the stylesheet wins when
+     both are present), written to documentElement, the same layer the host
+     uses. No re-assertion observer: the !important CSS beats any later host
+     re-apply (applyThemeForCurrentContext, power-user.js:1483-1508, uses
+     plain setProperty). chat_display stays 0 — the tint vars are set light
+     regardless (DOM map §9.6 D-2). */
+  var SMART_VARS = {
+    '--SmartThemeBodyColor': '#0D0D0D',
+    '--SmartThemeEmColor': '#5D5D5D',
+    '--SmartThemeUnderlineColor': '#0D0D0D',
+    '--SmartThemeQuoteColor': '#5D5D5D',
+    '--SmartThemeBlurTintColor': '#FFFFFF',
+    '--SmartThemeChatTintColor': '#FFFFFF',
+    '--SmartThemeUserMesBlurTintColor': '#F4F4F4',
+    '--SmartThemeBotMesBlurTintColor': '#FFFFFF',
+    '--SmartThemeBorderColor': 'rgba(0, 0, 0, 0.10)',
+    '--SmartThemeShadowColor': 'rgba(0, 0, 0, 0.06)'
   };
 
   /* Drawer targets. wrapperId is listed only where statically verified
@@ -262,10 +295,43 @@
     }
   }
 
+  /* meta theme-color: the host tag exists (index.html:13, currently #333)
+     and power-user.js writes it from the theme's blur tint on theme apply
+     (power-user.js:1090). The extension forces it white at boot so the
+     status bar / browser chrome matches the white page top (mobile-native
+     §10, DOM map §9.6 D-9). Original value is stored for teardown. */
+  var metaThemeColorOriginal = null;
+  var metaThemeColorRead = false;
+
+  function setMetaThemeColor(value) {
+    try {
+      var meta = document.querySelector('meta[name="theme-color"]');
+      if (!meta) return;
+      if (!metaThemeColorRead) {
+        metaThemeColorRead = true;
+        metaThemeColorOriginal = meta.getAttribute('content');
+      }
+      meta.setAttribute('content', value);
+    } catch (e) {
+      /* best effort */
+    }
+  }
+
   function applySettings() {
     var body = document.body;
     if (!body) return;
-    /* D2 layer 1: variables on <body> (inline style wins over host theme). */
+    /* Host theme variables on documentElement (same layer the host uses);
+       the stylesheet's !important copy is authoritative (DOM map §9.6 D-1). */
+    var root = document.documentElement;
+    if (root && root.style) {
+      var skey;
+      for (skey in SMART_VARS) {
+        if (Object.prototype.hasOwnProperty.call(SMART_VARS, skey)) {
+          try { root.style.setProperty(skey, SMART_VARS[skey]); } catch (e) { /* best effort */ }
+        }
+      }
+    }
+    /* Theme's own tokens on <body>. */
     var key;
     for (key in TOKENS) {
       if (Object.prototype.hasOwnProperty.call(TOKENS, key)) {
@@ -273,6 +339,7 @@
       }
     }
     body.style.setProperty('--gpt-bubble-radius', settings.bubbleRadius + 'px');
+    setMetaThemeColor('#FFFFFF');
     if (settings.animations) {
       body.classList.remove('gpt-no-motion');
     } else {
@@ -573,34 +640,12 @@
   }
 
   /* ------------------------------------------------------------------ */
-  /* Top bar + composer measurement (D7): real heights, fallback 56/76  */
+  /* Composer measurement (D7): real height, fallback 76.               */
+  /* No top-bar measurement: #top-bar is an empty host div whose height  */
+  /* stays the host's var(--bottomFormBlockSize) (probe: 42px); the      */
+  /* theme only recolors it (DOM map §7#5). v3's measured --gpt-topbar-h */
+  /* is deleted with the title-flex rules it served.                    */
   /* ------------------------------------------------------------------ */
-
-  var topbarObserver = null;
-
-  function measureTopBar() {
-    var topBar = $('#top-bar');
-    var h = 56;
-    try {
-      if (topBar) {
-        var rect = topBar.getBoundingClientRect();
-        if (rect && rect.height > 0) h = Math.round(rect.height);
-      }
-    } catch (e) {
-      /* keep fallback */
-    }
-    document.body.style.setProperty('--gpt-topbar-h', h + 'px');
-  }
-
-  function watchTopBar() {
-    measureTopBar();
-    var topBar = $('#top-bar');
-    if (topBar && typeof ResizeObserver !== 'undefined') {
-      if (topbarObserver) topbarObserver.disconnect();
-      topbarObserver = new ResizeObserver(function () { measureTopBar(); });
-      topbarObserver.observe(topBar);
-    }
-  }
 
   function decideComposerOffset() {
     var form = $('#send_form');
@@ -726,57 +771,16 @@
   }
 
   /* ------------------------------------------------------------------ */
-  /* Stop button (C7): generating state. Three signals, same as CW:     */
-  /* body[data-generating="true"], #mes_stop inline display flex, and    */
-  /* generation events when the host exposes them.                       */
+  /* Stop button (C7): the HOST drives visibility, the theme only      */
+  /* styles the button. showStopButton() sets inline display:flex and  */
+  /* hideStopButton() inline display:none (script.js:4408-4417); host  */
+  /* CSS hides #send_but while generating (body[data-generating="true"], */
+  /* style.css:4904-4916). The stylesheet keys #mes_stop off that same  */
+  /* host attribute — there is no theme-owned generating class any more */
+  /* (v3's updateGeneratingState/watchStopButton/event subscription were */
+  /* a redundant second source of truth that could desync; DOM map §9.6 */
+  /* D-3). The host's agent-guidance !important hide is left native.   */
   /* ------------------------------------------------------------------ */
-
-  var stopObserver = null;
-  var generationSubscribed = false;
-
-  function updateGeneratingState() {
-    var stop = document.getElementById('mes_stop');
-    var active = false;
-    try {
-      if (document.body && document.body.dataset.generating === 'true') active = true;
-      if (stop && stop.style && stop.style.display === 'flex') active = true;
-    } catch (e) {
-      /* keep idle */
-    }
-    document.body.classList.toggle('gpt-generating', active);
-  }
-
-  function watchStopButton() {
-    updateGeneratingState();
-    var stop = document.getElementById('mes_stop');
-    if (stop && !stop.dataset.gptWatched) {
-      stop.dataset.gptWatched = '1';
-      if (typeof MutationObserver !== 'undefined') {
-        if (stopObserver) stopObserver.disconnect();
-        stopObserver = new MutationObserver(updateGeneratingState);
-        stopObserver.observe(stop, { attributes: true, attributeFilter: ['style', 'class'] });
-      }
-    }
-    var ctx = getContext();
-    var source = ctx && ctx.eventSource;
-    var types = (ctx && (ctx.eventTypes || ctx.event_types)) || {};
-    /* Guard: wireHostNodes runs up to 10 times (retry loop); subscribing
-       every time would stack duplicate listeners on the same events. */
-    if (source && typeof source.on === 'function' && !generationSubscribed) {
-      generationSubscribed = true;
-      var startType = types.GENERATION_STARTED || 'generation_started';
-      var endType = types.GENERATION_ENDED || 'generation_ended';
-      try {
-        source.on(startType, function (_a, _b, dryRun) {
-          if (dryRun === true) return;
-          document.body.classList.add('gpt-generating');
-        });
-        source.on(endType, function () { updateGeneratingState(); });
-      } catch (e) {
-        /* event subscription is a bonus; the #mes_stop signal is primary */
-      }
-    }
-  }
 
   /* ------------------------------------------------------------------ */
   /* Dark-surface neutralizer (D2 safety net, no guessed selectors):    */
@@ -825,8 +829,12 @@
     if (!c) return false;
     /* Near-black surface (the database-assistant bar, dark cards). */
     if (luminance(c) < 0.15) return true;
-    /* Saturated red surface (the lab-mode banner). */
-    if (c.r > 100 && c.r - c.g > 40 && c.r - c.b > 40) return true;
+    /* Saturated red surface (the lab-mode banner). r is EXACTLY 100
+       (--crimson70a rgba(100,0,0,0.7), style.css:51) — v3 required r>100
+       and missed it by 1 (DOM map §3a). The banner itself is now handled by
+       the explicit #labModeWarning !important rule; this stays as the net
+       for any other red surface. */
+    if (c.r >= 100 && c.r - c.g > 40 && c.r - c.b > 40) return true;
     return false;
   }
 
@@ -844,7 +852,59 @@
     return hits;
   }
 
-  /* Database-assistant bar: direct children of #chat that are not messages. */
+  /* Database-assistant bar: direct children of #chat that are not messages.
+     Two mechanisms, both last resorts (the bar is a third-party extension's
+     element — 0 hits for 数据库助手 in core source and probe, DOM map §3b):
+     (a) the computed-style dark-strip check below; (b) a text match on the
+     screenshot-grounded string 数据库助手, which walks UP from the deepest
+     text match to the ancestor whose computed background is dark and
+     lightens THAT (lightening the text node alone would miss the bar's bg).
+     If no dark ancestor is found, the deepest element itself is lightened
+     as a best effort. If the host extension re-renders the bar with its own
+     !important, the theme cannot force it — recorded known limit. */
+  var BLACK_BAR_TEXT = '数据库助手';
+
+  function lightenTextBar(el) {
+    var node = el;
+    while (node && node.id !== 'chat') {
+      var c = parsedBgColor(node);
+      if (c && luminance(c) < 0.15) {
+        if (node.classList) node.classList.add('gpt-darkstrip');
+        return true;
+      }
+      node = node.parentNode;
+    }
+    if (el.classList) el.classList.add('gpt-darkstrip');
+    return false;
+  }
+
+  function neutralizeByText(root) {
+    if (!root || typeof root.querySelectorAll !== 'function') return 0;
+    var els = root.querySelectorAll('*');
+    var matches = [];
+    for (var i = 0; i < els.length; i++) {
+      var el = els[i];
+      if (el.closest && el.closest('#gpt-sidebar, #gpt-settings-overlay, #gpt-toast, #gpt-hamburger')) continue;
+      var t = el.textContent || '';
+      if (t.indexOf(BLACK_BAR_TEXT) !== -1) matches.push(el);
+    }
+    /* Keep only the deepest matches (no matched descendant). */
+    var deepest = matches.filter(function (el) {
+      for (var j = 0; j < matches.length; j++) {
+        if (matches[j] !== el && typeof el.contains === 'function' && el.contains(matches[j])) return false;
+      }
+      return true;
+    });
+    var hits = 0;
+    deepest.forEach(function (el) {
+      if (lightenTextBar(el)) hits++;
+    });
+    if (hits > 0) {
+      logInfo('neutralized ' + hits + ' element(s) by text match (数据库助手)');
+    }
+    return hits;
+  }
+
   function neutralizeChatStrips() {
     var chat = document.getElementById('chat');
     if (!chat) return;
@@ -857,6 +917,7 @@
         logInfo('neutralized a dark strip inside #chat (database-assistant bar?)');
       }
     }
+    neutralizeByText(chat);
   }
 
   function neutralizePanel(panel) {
@@ -1188,10 +1249,8 @@
   var retryTimer = null;
 
   function wireHostNodes() {
-    watchTopBar();
     decideComposerOffset();
     watchComposer();
-    watchStopButton();
     watchChat();
     watchDrawers();
     updateSendVisibility();
@@ -1240,7 +1299,6 @@
   }
 
   function onWindowResize() {
-    measureTopBar();
     decideComposerOffset();
     if (!isPhoneWidth() && sidebarOpenPhone) {
       closeSidebarPhone();
@@ -1289,8 +1347,6 @@
     if (retryTimer) { clearInterval(retryTimer); retryTimer = null; }
     if (chatObserver) { chatObserver.disconnect(); chatObserver = null; }
     if (drawerObserver) { drawerObserver.disconnect(); drawerObserver = null; }
-    if (stopObserver) { stopObserver.disconnect(); stopObserver = null; }
-    if (topbarObserver) { topbarObserver.disconnect(); topbarObserver = null; }
     ['gpt-toast', 'gpt-sidebar', 'gpt-scrim', 'gpt-hamburger', 'gpt-settings-overlay'].forEach(function (id) {
       var el = document.getElementById(id);
       if (el && el.parentNode) el.parentNode.removeChild(el);
@@ -1302,23 +1358,35 @@
       el.classList.remove('gpt-active');
     });
     /* Drop re-wire guards so a later re-boot (without page reload) rewires. */
-    ['send_textarea', 'mes_stop'].forEach(function (id) {
+    ['send_textarea'].forEach(function (id) {
       var el = document.getElementById(id);
       if (el && el.dataset) delete el.dataset.gptWatched;
     });
     document.removeEventListener('keydown', escCloseSettings, true);
-    generationSubscribed = false;
     document.documentElement.classList.remove('gpt-theme');
-    document.body.classList.remove('gpt-has-text', 'gpt-generating', 'gpt-sidebar-open', 'gpt-sidebar-hidden', 'gpt-no-motion');
+    document.body.classList.remove('gpt-has-text', 'gpt-sidebar-open', 'gpt-sidebar-hidden', 'gpt-no-motion');
     var key;
     for (key in TOKENS) {
       if (Object.prototype.hasOwnProperty.call(TOKENS, key)) {
         document.body.style.removeProperty(key);
       }
     }
+    for (key in SMART_VARS) {
+      if (Object.prototype.hasOwnProperty.call(SMART_VARS, key)) {
+        document.documentElement.style.removeProperty(key);
+      }
+    }
     document.body.style.removeProperty('--gpt-bubble-radius');
-    document.body.style.removeProperty('--gpt-topbar-h');
     document.body.style.removeProperty('--gpt-composer-h');
+    /* Restore the original meta theme-color (stored at boot). */
+    try {
+      var meta = document.querySelector('meta[name="theme-color"]');
+      if (meta && metaThemeColorRead && metaThemeColorOriginal !== null) {
+        meta.setAttribute('content', metaThemeColorOriginal);
+      }
+    } catch (e) {
+      /* best effort */
+    }
     window.removeEventListener('resize', onWindowResize);
     booted = false;
   }

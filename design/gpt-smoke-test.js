@@ -1,4 +1,4 @@
-/* Smoke test for the v3 extension index.js in Node with a minimal DOM stub.
+/* Smoke test for the v3.1.0 extension index.js in Node with a minimal DOM stub.
    Exercises: boot (no eventSource path), settings fallback, sidebar build,
    hamburger toggle, settings panel open/close, toast, neutralizer,
    teardown. Exits non-zero on any exception or failed assertion. */
@@ -139,13 +139,17 @@ setTimeout(() => {
   try {
     assert(rootEl.classList.contains('gpt-theme'), 'html.gpt-theme class added at boot');
     assert(body.style.getPropertyValue('--gpt-page') === '#FFFFFF', 'body inline var --gpt-page written');
+    assert(rootEl.style.getPropertyValue('--SmartThemeBlurTintColor') === '#FFFFFF', 'documentElement SmartTheme blur tint written (v3.1.0 var layer)');
+    assert(rootEl.style.getPropertyValue('--SmartThemeBodyColor') === '#0D0D0D', 'documentElement SmartTheme body color written');
+    assert(rootEl.style.getPropertyValue('--SmartThemeChatTintColor') === '#FFFFFF', 'documentElement SmartTheme chat tint written');
+    assert(rootEl.style.getPropertyValue('--SmartThemeUserMesBlurTintColor') === '#F4F4F4', 'documentElement SmartTheme user bubble tint written');
     assert(body.style.getPropertyValue('--gpt-bubble-radius') === '24px', 'default bubble radius 24px applied');
     assert(!!document.getElementById('gpt-sidebar'), 'sidebar built');
     assert(!!document.getElementById('gpt-scrim'), 'scrim built');
     assert(!!document.getElementById('gpt-toast'), 'toast built');
     assert(!!document.getElementById('gpt-hamburger'), 'hamburger built (floating fallback, no #top-bar)');
     assert(document.getElementById('gpt-hamburger').classList.contains('gpt-hamburger-floating'), 'hamburger floating when #top-bar missing');
-    assert(logs.some(l => l.includes('ChatGPT Theme v3.0.0 active')), 'boot logged active');
+    assert(logs.some(l => l.includes('ChatGPT Theme v3.1.0 active')), 'boot logged active');
 
     // Hamburger toggles the phone overlay.
     const ham = document.getElementById('gpt-hamburger');
@@ -200,6 +204,7 @@ setTimeout(() => {
     assert(!document.getElementById('gpt-sidebar'), 'teardown removes sidebar');
     assert(!rootEl.classList.contains('gpt-theme'), 'teardown removes gpt-theme class');
     assert(body.style.getPropertyValue('--gpt-page') === '', 'teardown removes inline vars');
+    assert(rootEl.style.getPropertyValue('--SmartThemeBlurTintColor') === '', 'teardown removes documentElement SmartTheme vars');
     origLog('ALL SMOKE TESTS PASSED');
   } catch (e) {
     origLog('SMOKE TEST ERROR: ' + (e && e.stack || e));

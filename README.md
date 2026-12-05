@@ -2,7 +2,20 @@
 
 ChatGPT 官网（chatgpt.com）浅色版外观的 TT 酒馆 / TauriTavern 界面主题扩展（原生扩展，无构建步骤）。
 
-> **v3.0.0 从零重做。** v1.x（Claude 风）与 v2.0.0（Meta Muse 应用风）全部作废，不再维护、不再复用。v2 的底部悬浮药丸标签栏已删除——ChatGPT 官网没有它。
+> **v3.1.0 源码打底重做（当前版）。** v3.0.0 的样式目标不变，只改正确性：每个选择器都来自 TT 源码（TauriTavern 2.5.1）与用户真机探针，不再靠猜。新增 1:1 复刻对照表（`design/gpt-1to1-table.md`），iPhone 390×763 @3x 为主视口。v1.x（Claude 风）与 v2.0.0（Meta Muse 应用风）全部作废，不再维护、不再复用。v2 的底部悬浮药丸标签栏已删除——ChatGPT 官网没有它。
+
+## v3.1.0 改了什么（相对 v3.0.0）
+
+- **第一层：浅色 `--SmartTheme*` 变量写到 `documentElement`**（`style.css` 用 `!important`，`index.js` 再写一份 JS 备份）。v3 只写元素规则，从未碰变量——抽屉/按钮/输入框/顶栏全读这些变量，这就是 v3 顶栏与输入框在真机上不变白的结构性原因。连带修掉一个 v3 死因：Dark Lite 开 `fast_ui_mode` 时宿主有 `body.no-blur #top-bar, #send_form { background-color: var(--SmartThemeBlurTintColor) !important }`，以前的普通规则永远打不过它；现在该规则读到的变量本身就是白色。
+- **9 个抽屉顶部的深色标题栏变白**：运行时注入的 `header.rbt-titlebar`（源码里不存在，真机探针实测 9 个面板全有，带内联深色背景），新规则覆盖标题、副注与关闭 X。
+- **实验室红条终于处理**：`#labModeWarning` 专用 `!important` 规则变浅灰提示条（宿主本身就是 `!important`，不用它打不过；全局 `.redWarningBG` 不动，删除按钮保持红色）。中和器的红色阈值也修了（宿主 r 恰好等于 100，v3 要求 r>100，差 1 错过）。
+- **顶栏瘦身**：`#top-bar` 是空 div，v3 把它当 flex 标题栏的规则全删，只剩汉堡注入；图标条 `#top-settings-holder` 仍由变量层 + 元素规则双保险变白。
+- **背景层**：`#bg1` 的图是 JS 内联样式，用 `background-image: none !important` 才压得住；v3 的 `#bg_custom` 规则是死规则（该元素不存在），已删除。
+- **停止钮**：不再用主题自己的 `gpt-generating` class，改跟宿主的 `body[data-generating="true"]` 走；宿主内联样式本来就在驱动它。
+- **选中消息**：新增浅色 `.mes.selected` 规则（宿主硬编码 `rgb(102,0,0)` 深红）。
+- **用户气泡最大宽度 70%**（v3 是 78%，按 chatgpt.com 实测 `max-w 70%` 改）；发送钮保持 36px（宿主只设 `order: 2`，从未锁 32px——v3 README 里的 32px 担忧是错的，已删）。
+- **iOS 优先**：全部 `:hover` 关进 `@media (hover:hover) and (pointer:fine)`，触摸改走 `:active`；`-webkit-tap-highlight-color`、16px 输入下限、`touch-action: manipulation`、按钮 `user-select: none`、安全区 insets、`overscroll-behavior`、`meta theme-color` 改白色；`chat_display` 保持 0（不用宿主气泡模式，气泡由主题自己的 `.mes_block` 规则画）。
+- **`!important` 全仓共 4 处**（变量层、红条、`#bg1`、抽屉标题栏），每处都有源码/探针强制理由，见 `design/tt-source-dom-map.md` §9.5。其余地方 0 `!important`。
 
 ## 效果
 
@@ -38,15 +51,16 @@ ChatGPT 官网（chatgpt.com）浅色版外观的 TT 酒馆 / TauriTavern 界面
 
 ## 已知限制（需要真机验证）
 
-- **数据库助手黑条与实验室模式红条（启发式兜底，未核实）**：两处元素的节点 id 在全部静态来源（claude-web-ref、tt-docs、IPA 模板）中零命中，本版不写猜测选择器。实现用计算样式启发式处理——`#chat` 内非消息的近黑底直接子元素、抽屉面板内深色/饱和红表面——命中即改为浅色，未命中即保持原生。请在真机上确认：聊天页黑条是否变白、预设抽屉顶部红条是否变浅灰提示条；若未变，请按下方反馈格式附截图（并注明该元素的 id/class，若能在探查页读到）。
+- **数据库助手黑条（第三方扩展元素，无核心 id）**：源码与探针均为 0 命中（第二次独立搜索亦然），它是用户手机上装的第三方扩展（探针树里 `xiaobaix_*` 出现 57 次）在特定状态下渲染的。本版用文本匹配（`数据库助手`）+ 聊天条中和器作有记录的最后手段：找到含该文字的最深元素，向上找到背景深色的容器并变白。若宿主扩展用自己的 `!important` 重绘，主题压不住——请在真机上确认，附截图。
+- **实验室红条已修（待真机确认）**：`#labModeWarning` 有专用规则，但须在开启实验室模式的真机上确认变浅灰。
+- **抽屉标题栏已修（待真机确认）**：`header.rbt-titlebar` 是运行时注入的，探针实测 9 个面板全有；须真机逐个抽屉确认变白。
+- **主题颜色选择器在扩展启用时不生效**：扩展用 `!important` 锁定了 `--SmartTheme*` 变量，设置抽屉里的 Theme Colors 取色器改色会被压回；要自定义主题色请先禁用扩展（卸载即恢复）。这是有意为之，不是 bug。
 - **TT 原生开关未动**：静态探查未找到酒馆原生设置行内开关的选择器，本版只做扩展自有设置面板内的开关；等真机探查出节点后再挂样式。
-- **顶栏实高、3 个抽屉外层 id**（预设 / API / 世界书；角色卡外层 #rightNavHolder 已核实）未经真机核实：顶栏高度与输入区高度由 JS 运行时实测写入 CSS 变量（fallback 56px / 76px）；3 个抽屉用“内容面板 id 反查 `.drawer` 再点 `.drawer-toggle`”的已核实机制代理打开。
-- **发送钮尺寸**：原生 `#send_but` 在参考实现里是 32px；本主题改为 36px 靠高特异性选择器覆盖，未使用强制覆盖声明。若宿主自身样式用强制覆盖声明锁死 32px，真机上会看到 32px——这是已接受的 fallback，不再为此破例。
 - **新对话按钮**：无已核实独立新对话节点，点按打开角色/对话面板，用户在 TT 原生入口建新对话。
 - **对话列表**：不是独立抽屉（在 `#right-nav-panel` 内部），侧栏“对话列表”行代理打开该面板；本版不自造聊天历史列表。
-- iOS 27.1+ 原生抽屉栏模式（页面无顶栏）下，汉堡钮改为左上角浮动按钮；侧栏功能不受影响。
-- **主题 JSON 字段**：`avatar_style: 0`、`noShadows`、`fast_ui_mode`、`compact_input_area`、`bogus_folders` 沿用 Dark Lite 默认值（前者哪个值等于圆形待真机确认；其余四项为宿主既有行为，本主题不改）。`chat_width: 50` 沿用 Dark Lite 默认值。
-- **背景图**：本主题把背景层（`#bg1` / `#bg_custom`）改为纯白——ChatGPT 外观没有背景图；卸载后恢复。
+- iOS 27.1+ 原生抽屉栏模式（页面无顶栏）下，汉堡钮改为左上角浮动按钮；原生抽屉栏本身是 UIKit，扩展 CSS 永远画不到它；抽屉面板仍在页面内、可正常变浅。探针显示用户当前构建是网页条模式，该分支只是 fallback。
+- **背景图**：本主题把背景层（`#bg1`）改为纯白——ChatGPT 外观没有背景图；卸载后恢复。
+- **头像形状**：探针显示设备上 `square-avatars` 生效（`avatar_style: 0` 不等于圆形），圆角只靠 `.avatar img { border-radius: 50% }` 规则；主题 JSON 改不了它。
 
 ## 反馈问题
 
@@ -58,5 +72,6 @@ ChatGPT 官网（chatgpt.com）浅色版外观的 TT 酒馆 / TauriTavern 界面
 
 ## 版本
 
+- **v3.1.0**：源码 + 探针打底重做（本版）。样式目标不变，只改正确性：`--SmartTheme*` 变量层、抽屉标题栏、实验室红条、顶栏瘦身、`#bg1`、`#mes_stop` 跟宿主走、`.mes.selected`、1:1 对照表（`design/gpt-1to1-table.md`）、iOS 优先（hover 门控等）。选择器依据见 [design/tt-source-dom-map.md](design/tt-source-dom-map.md) §9；审计记录见 [AUDIT_LOG.md](AUDIT_LOG.md) v3.1.0 一节。
 - **v3.0.0**：从零重做（v1.0.0–v1.3.0、v2.0.0 已废弃，文件已整版替换）。ChatGPT 官网浅色版 + 260px 侧栏 + 无气泡助手消息 + 浅灰用户气泡 + 黑圆发送钮 + 抽屉/顶栏全浅色。底部药丸标签栏已删除。
 - **v2.0.0**：Meta Muse iOS 应用外观（已废弃）。审计记录见 [AUDIT_LOG.md](AUDIT_LOG.md) 第 1–38 遍。
